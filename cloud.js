@@ -91,9 +91,36 @@ window.SScloud = {
     const ss = await F.getDocs(F.collection(db, 'users', uid, 'sessions'));
     for (let i = 0; i < ss.docs.length; i += 400) { const b = F.writeBatch(db); ss.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
     await F.deleteDoc(F.doc(db, 'kingdom', uid));
+    const mine = await F.getDocs(F.query(F.collection(db, 'posts'), F.where('uid', '==', uid)));
+    for (const d of mine.docs) await window.SScloud.deletePost(d.id);
     await F.deleteDoc(F.doc(db, 'users', uid));
     await A.deleteUser(u);
     return uid;
+  },
+  // ---------- Social ----------
+  feed: (n, cb, err) => F.onSnapshot(F.query(F.collection(db, 'posts'), F.orderBy('created', 'desc'), F.limit(n)),
+    s => cb(s.docs.map(d => Object.assign({ id: d.id }, d.data({ serverTimestamps: 'estimate' })))), err),
+  createPost: (text, img) => F.addDoc(F.collection(db, 'posts'),
+    { uid: auth.currentUser.uid, text, img, created: F.serverTimestamp(), rx: {}, cm: {}, lc: '' }),
+  deletePost: async pid => {
+    const cs = await F.getDocs(F.collection(db, 'posts', pid, 'comments'));
+    for (let i = 0; i < cs.docs.length; i += 400) { const b = F.writeBatch(db); cs.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
+    await F.deleteDoc(F.doc(db, 'posts', pid));
+  },
+  react: (pid, t) => F.updateDoc(F.doc(db, 'posts', pid), new F.FieldPath('rx', auth.currentUser.uid), t || F.deleteField()),
+  comments: (pid, cb, err) => F.onSnapshot(F.query(F.collection(db, 'posts', pid, 'comments'), F.orderBy('created', 'asc'), F.limit(200)),
+    s => cb(s.docs.map(d => Object.assign({ id: d.id }, d.data({ serverTimestamps: 'estimate' })))), err),
+  addComment: async (pid, text) => {
+    const uid = auth.currentUser.uid, cr = F.doc(F.collection(db, 'posts', pid, 'comments')), b = F.writeBatch(db);
+    b.set(cr, { uid, text, created: F.serverTimestamp() });
+    b.update(F.doc(db, 'posts', pid), new F.FieldPath('cm', cr.id), uid, 'lc', cr.id);
+    await b.commit();
+  },
+  delComment: async (pid, cid) => {
+    const b = F.writeBatch(db);
+    b.delete(F.doc(db, 'posts', pid, 'comments', cid));
+    b.update(F.doc(db, 'posts', pid), new F.FieldPath('cm', cid), F.deleteField(), 'lc', cid);
+    await b.commit();
   },
   visit: async uid => { const s = await F.getDoc(F.doc(db, 'kingdom', uid)); return s.exists() ? s.data() : { aca: 0, conv: 0, b: {} }; }
 };

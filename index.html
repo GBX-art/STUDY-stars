@@ -139,7 +139,7 @@ td .del{min-height:36px;padding:0 12px;font-size:14px}td .del.sure{color:var(--r
 .aca{display:inline-flex;align-items:center;gap:8px;font:600 20px Outfit,sans-serif;padding:6px 14px;border-radius:24px;background:var(--gold2)}.aca svg{width:22px;height:22px}
 .appbar{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(8px + env(safe-area-inset-top)) max(4vw,14px) 8px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:8px;font:600 20px Outfit,sans-serif}.brand svg{width:26px;height:26px;fill:var(--gold)}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
 .tabbar button{border:0;background:none;display:grid;justify-items:center;gap:2px;min-height:58px;padding:6px 2px;border-radius:14px;color:var(--soft);font-size:12px;font-weight:600}
 .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tabbar button[aria-current=page]{color:var(--vio);background:var(--vio2)}
@@ -164,6 +164,28 @@ body.onpdf .main{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
   .kfs.placing .kbody{grid-template-rows:minmax(0,1fr) auto}
   .kbar{gap:6px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px}.kbar>b{font-size:17px;flex-basis:40%}.kbar button{min-height:40px;padding:0 12px}.kbar .aca{font-size:16px;padding:4px 10px}
 }
+.soc{max-width:720px}
+.scard{border:1px solid var(--line);border-radius:20px;padding:14px 16px;background:var(--bg);margin-bottom:14px}
+.comp .ch{display:flex;gap:12px;align-items:flex-start}.comp textarea{flex:1;font:inherit;font-size:16px;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;resize:vertical;min-height:80px}
+.comp textarea:focus-visible{outline:3px solid var(--vio);outline-offset:1px}
+.cb{margin-top:10px;justify-content:space-between}.cb .big{min-height:46px;padding:0 26px;font-size:16px}
+.pv{position:relative;margin-top:10px}.pv img{display:block;max-width:100%;max-height:320px;border-radius:14px}.pv button{position:absolute;top:8px;left:8px;min-height:36px;padding:0 12px;border-radius:18px;background:rgba(0,0,0,.6);color:#fff;border:0}
+.ph{display:flex;gap:10px;align-items:center;margin-bottom:8px}.ph>div{flex:1}.ph small{display:block;color:var(--soft);font-size:13px}
+.pname{border:0;background:none;padding:0;min-height:0;font-weight:600;font-size:16px;text-align:left}.pname:hover{text-decoration:underline}
+.pdel{min-height:36px;padding:0 12px;font-size:14px;color:var(--soft)}
+.ptxt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.55}.ptxt a{color:var(--vio)}
+.pimg{display:block;width:100%;padding:0;border:0;margin-top:10px;background:var(--panel);border-radius:14px;overflow:hidden;min-height:0}.pimg img{display:block;width:100%;max-height:520px;object-fit:cover}
+.pstat{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:14px;color:var(--soft);min-height:20px}
+.rxbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+.rx{min-height:40px;padding:0 12px;border-radius:20px;font-size:17px;display:inline-flex;align-items:center;gap:4px}.rx span{font-size:13px;color:var(--soft)}
+.rx.on{background:var(--vio2);border-color:var(--vio)}.cbtn{font-size:14px;margin-left:auto}
+.cms{margin-top:12px;display:grid;gap:10px}
+.cm{display:flex;gap:8px;align-items:flex-start}.cmb{background:var(--panel);border-radius:14px;padding:8px 12px;flex:1}.cmb small{color:var(--soft);font-size:12px}.cmb .ptxt{font-size:15px}.cmb .link{min-height:28px;font-size:13px}
+.av.sm{width:30px;height:30px;font-size:13px}
+.cform{display:flex;gap:8px;align-items:center}.cform input{flex:1}.cform button{min-height:44px}
+.more{width:100%;margin-bottom:14px}.end{text-align:center;margin:6px 0 20px}
+.imgcard #imgBox img{display:block;max-width:100%;max-height:78vh;margin:auto;border-radius:12px}
+@media(max-width:600px){.tabbar button{font-size:11px;padding:6px 0}.tabbar svg{width:22px;height:22px}.rx{padding:0 9px}}
 .khome{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .kprev{position:relative;display:block;width:100%;padding:8px;border:0;border-radius:22px;background:linear-gradient(180deg,light-dark(#8fdcff,#16466b),light-dark(#c9efff,#0f2f4a));cursor:pointer;min-height:0}
 .kprev:hover{filter:brightness(1.04)}.kprev .kmap{width:100%;height:auto;display:block}
@@ -212,7 +234,7 @@ button.sure{border-color:var(--red);color:var(--red)}
 </head>
 <body>
 <header class="appbar"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg><span>Study Stars</span></div><div class="acct" id="acct"></div></header>
-<nav class="tabbar" id="nav" aria-label="Sections"><button data-v="study" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span>Study</span></button><button data-v="progress" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progress</span></button><button data-v="ranks" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg><span>Ranks</span></button><button data-v="kingdom" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10l2-1V6h2v2l3-2 3 2V6h2v3l2 1v11"/><path d="M10 21v-5h4v5"/></svg><span>Kingdom</span></button><button data-v="pdf" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M9 13h6M9 17h6"/></svg><span>PDF</span></button></nav>
+<nav class="tabbar" id="nav" aria-label="Sections"><button data-v="study" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><span>Study</span></button><button data-v="progress" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progress</span></button><button data-v="ranks" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg><span>Ranks</span></button><button data-v="social" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14.5h4"/></svg><span>Social</span></button><button data-v="kingdom" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10l2-1V6h2v2l3-2 3 2V6h2v3l2 1v11"/><path d="M10 21v-5h4v5"/></svg><span>Kingdom</span></button><button data-v="pdf" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5M9 13h6M9 17h6"/></svg><span>PDF</span></button></nav>
 <main class="main">
 <div class="view" data-view="study">
 <section class="band"><div class="wrap">
@@ -267,6 +289,15 @@ button.sure{border-color:var(--red);color:var(--red)}
   <p class="sub" style="margin:0">Ranked by stars earned while signed in (1 star = 1 hour). Your level counts all your stars. Tap a player to visit their kingdom.</p>
   <p class="lbn" id="lbNote" hidden></p>
   <div id="lb"></div>
+</div></section>
+</div>
+
+<div class="view" data-view="social" hidden>
+<section class="band"><div class="wrap soc">
+  <div class="top"><h1>Social</h1></div>
+  <p class="sub" style="margin:0 0 16px">Share tips, questions and wins with other Study Stars. React and comment on posts. Tap a name to visit their kingdom.</p>
+  <div id="socComp"></div>
+  <div id="socFeed"></div>
 </div></section>
 </div>
 
@@ -336,6 +367,10 @@ button.sure{border-color:var(--red);color:var(--red)}
   <div class="mh"><h2 id="bankH">Bank</h2><button class="x" data-close="#bankM" aria-label="Close">✕</button></div>
   <p class="small">Exchange your study stars for Aca coins. 1★ = 10 Aca.</p>
   <div id="bankBody"></div>
+</div></div>
+
+<div class="ask" id="imgM" hidden><div class="card wide imgcard" role="dialog" aria-label="Photo">
+  <div class="mh"><span></span><button class="x" data-close="#imgM" aria-label="Close">✕</button></div><div id="imgBox"></div>
 </div></div>
 
 <div class="fx" id="fx" hidden><div class="bg"></div><div class="rays"></div><div id="sp"></div>
@@ -585,8 +620,8 @@ function renderAcct(){const a=$('#acct');
   a.innerHTML=`<button class="me" id="meBtn" type="button" aria-label="Your profile">${avatar(me.photo,me.name,'av')}<span><b>${esc(me.name)}</b><small>${esc(levelOf(myStars()).name)}</small></span></button>`}
 const openM=s=>{$(s).hidden=false;const f=$(s).querySelector('input:not(.sr),button.gbtn');if(f)f.focus()},closeM=s=>{$(s).hidden=true};
 document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)closeM(c.dataset.close);
-  if(e.target.id==='auth'||e.target.id==='prof'||e.target.id==='visit'||e.target.id==='bankM')closeM('#'+e.target.id)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=['#auth','#prof','#visit','#bankM'].filter(s=>!$(s).hidden);o.forEach(closeM);if(o.length)e.stopImmediatePropagation()}});
+  if(e.target.id==='auth'||e.target.id==='prof'||e.target.id==='visit'||e.target.id==='bankM'||e.target.id==='imgM')closeM('#'+e.target.id)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=['#auth','#prof','#visit','#bankM','#imgM'].filter(s=>!$(s).hidden);o.forEach(closeM);if(o.length)e.stopImmediatePropagation()}});
 $('#acct').addEventListener('click',e=>{if(e.target.closest('#signin')){setMode(false);openM('#auth')}else if(e.target.closest('#meBtn'))openProfile()});
 function setMode(s){signup=s;$('#nmRow').hidden=!s;$('#authGo').textContent=s?'Create account':'Sign in';
   $('#authSw').textContent=s?'Have an account? Sign in':'New here? Create an account';$('#authH').textContent=s?'Create your account':'Sign in to Study Stars';
@@ -873,25 +908,105 @@ async function visit(uid){const r=lbData&&lbData.find(x=>x.id===uid);if(!r||!win
   catch(e){$('#visMap').innerHTML='<p class="sub">Couldn’t open this kingdom ('+esc(e.code||e.message)+').</p>'}}
 $('#lb').addEventListener('click',e=>{const li=e.target.closest('[data-visit]');if(li)visit(li.dataset.visit)});
 $('#lb').addEventListener('keydown',e=>{const li=e.target.closest('[data-visit]');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();visit(li.dataset.visit)}});
+/* ---------- social ---------- */
+const RX=[['like','👍','Like'],['love','❤️','Love'],['haha','😂','Haha'],['wow','😮','Wow'],['sad','😢','Sad']];
+let socUnsub=null,socPosts=null,socN=15,socImg='',socBusy=false;
+const socOpen=new Set(),socMore=new Set(),socCm={},socCmUnsub={},socDraft={};
+function who(uid){const r=lbData&&lbData.find(x=>x.id===uid);
+  return r?{name:r.name,photo:r.photo||'',lv:levelOf(Math.floor(((+r.imp||0)+(+r.min||0))/60)).name,ok:1}:{name:'Former member',photo:'',lv:'',ok:0}}
+const tms=t=>t&&t.toMillis?t.toMillis():Date.now();
+function ago(ms){const s=Math.max(0,(Date.now()-ms)/1000);if(s<60)return 'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';
+  if(s<604800)return Math.floor(s/86400)+' d ago';return new Date(ms).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
+const linkify=t=>esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+function socShrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{URL.revokeObjectURL(u);let max=1000,q=.75,out='';
+    for(let i=0;i<6;i++){const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);
+      if(out.length<=380000)return res(out);max*=.8;q=Math.max(.5,q-.07)}
+    rej(new Error('too big'))};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('bad image'))};im.src=u})}
+function renderComposer(){const el=$('#socComp');if(!me){el.innerHTML='';return}
+  if(el.dataset.ready)return;el.dataset.ready='1';
+  el.innerHTML=`<div class="scard comp"><div class="ch">${avatar(me.photo,me.name,'av')}<textarea id="socTxt" maxlength="3000" rows="3" placeholder="Share a tip, a question or how your studying is going…"></textarea></div>
+    <div id="socPrev"></div>
+    <div class="row cb"><label class="filebtn">Add photo<input class="sr" type="file" id="socFile" accept="image/*"></label><span class="sub" id="socCount"></span><button class="big" id="socPost" type="button" disabled>Post</button></div></div>`}
+function compState(){const t=$('#socTxt');if(!t)return;const n=t.value.trim().length;$('#socCount').textContent=t.value.length>2700?(3000-t.value.length)+' characters left':'';
+  $('#socPost').disabled=socBusy||(!n&&!socImg);$('#socPrev').innerHTML=socImg?`<div class="pv"><img src="${socImg}" alt="Photo to post"><button id="socRmImg" type="button" aria-label="Remove photo">✕</button></div>`:''}
+function postHTML(p){const a=who(p.uid),mine=me&&p.uid===me.uid,rx=p.rx||{},myR=me?rx[me.uid]:null,cnt={};Object.values(rx).forEach(t=>cnt[t]=(cnt[t]||0)+1);
+  const total=Object.keys(rx).length,nc=Object.keys(p.cm||{}).length,long=(p.text||'').length>500&&!socMore.has(p.id);
+  const txt=p.text?`<div class="ptxt">${linkify(long?p.text.slice(0,500)+'…':p.text)}${long?` <button class="link" data-more="${p.id}" type="button">Read more</button>`:''}</div>`:'';
+  const top=RX.filter(([k])=>cnt[k]).sort((x,y)=>cnt[y[0]]-cnt[x[0]]).slice(0,3).map(r=>r[1]).join('');
+  let h=`<article class="scard post" data-p="${p.id}"><header class="ph">${avatar(a.photo,a.name,'av')}<div><button class="pname" data-visit-u="${a.ok?esc(p.uid):''}" type="button">${esc(a.name)}</button><small>${a.lv?esc(a.lv)+' · ':''}${ago(tms(p.created))}</small></div>
+    ${mine?`<button class="pdel" data-delp="${p.id}" type="button">Delete</button>`:''}</header>${txt}
+    ${p.img?`<button class="pimg" data-img="${p.id}" type="button" aria-label="Open photo"><img src="${p.img}" alt="" loading="lazy"></button>`:''}
+    <div class="pstat"><span>${total?top+' '+total:''}</span><button class="link" data-cm="${p.id}" type="button">${nc?nc+' comment'+(nc>1?'s':''):''}</button></div>
+    <div class="rxbar">${RX.map(([k,e,l])=>`<button class="rx${myR===k?' on':''}" data-rx="${k}" data-pid="${p.id}" type="button" aria-pressed="${myR===k}" title="${l}">${e}<span>${cnt[k]||''}</span></button>`).join('')}
+      <button class="rx cbtn${socOpen.has(p.id)?' on':''}" data-cm="${p.id}" type="button">Comment</button></div>`;
+  if(socOpen.has(p.id)){const cs=socCm[p.id];
+    h+=`<div class="cms">${cs?cs.map(c=>{const ca=who(c.uid),can=me&&(c.uid===me.uid||mine);
+      return `<div class="cm">${avatar(ca.photo,ca.name,'av sm')}<div class="cmb"><b>${esc(ca.name)}</b> <small>${ago(tms(c.created))}</small><div class="ptxt">${linkify(c.text)}</div>${can?`<button class="link" data-delc="${c.id}" data-pid="${p.id}" type="button">Delete</button>`:''}</div></div>`}).join('')||'<p class="sub">No comments yet. Be the first!</p>':'<p class="sub">Loading comments…</p>'}
+      <form class="cform" data-cf="${p.id}">${avatar(me.photo,me.name,'av sm')}<input maxlength="1000" placeholder="Write a comment…" data-cin="${p.id}" value="${esc(socDraft[p.id]||'')}" aria-label="Write a comment"><button type="submit">Send</button></form></div>`}
+  return h+'</article>'}
+function renderFeed(){const el=$('#socFeed');if(!el)return;
+  if(!cloudOK){el.innerHTML='<p class="sub">The Social tab needs an internet connection.</p>';return}
+  if(!me){el.innerHTML='<div class="row"><span class="sub">Sign in to see posts and share your own.</span><button id="socSign" type="button">Sign in</button></div>';return}
+  if(!socPosts){el.innerHTML='<p class="sub">Loading posts…</p>';return}
+  const fa=document.activeElement,fid=fa&&fa.dataset?fa.dataset.cin:null,pos=fid?fa.selectionStart:0;
+  el.innerHTML=socPosts.length?socPosts.map(postHTML).join('')+(socPosts.length>=socN?'<button class="more" id="socMoreBtn" type="button">Show older posts</button>':'<p class="sub end">You’re all caught up.</p>')
+    :'<p class="sub">No posts yet. Write the first one!</p>';
+  if(fid){const i=el.querySelector(`[data-cin="${fid}"]`);if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}}}
+}
+function socSub(){if(socUnsub||!me||!window.SScloud)return;
+  socUnsub=SScloud.feed(socN,ps=>{socPosts=ps;renderFeed()},e=>{socPosts=[];renderFeed();note('Posts couldn’t load ('+e.code+').')})}
+function socStop(){if(socUnsub){socUnsub();socUnsub=null}Object.values(socCmUnsub).forEach(f=>f());for(const k in socCmUnsub)delete socCmUnsub[k];
+  socPosts=null;socOpen.clear();$('#socComp').innerHTML='';delete $('#socComp').dataset.ready;socImg=''}
+function renderSocial(){if($('[data-view="social"]').hidden&&!socUnsub)return;renderComposer();compState();if(me&&cloudOK)socSub();renderFeed()}
+function toggleCm(pid){if(socOpen.has(pid)){socOpen.delete(pid);if(socCmUnsub[pid]){socCmUnsub[pid]();delete socCmUnsub[pid]}}
+  else{socOpen.add(pid);socCmUnsub[pid]=SScloud.comments(pid,cs=>{socCm[pid]=cs;renderFeed()},()=>{socCm[pid]=[];renderFeed()})}renderFeed()}
+$('#socComp').addEventListener('input',e=>{if(e.target.id==='socTxt')compState()});
+$('#socComp').addEventListener('change',async e=>{if(e.target.id!=='socFile')return;const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{socImg=await socShrink(f)}catch(err){banner('That photo couldn’t be used. Try a JPG or PNG.',true)}compState()});
+$('#socComp').addEventListener('click',async e=>{
+  if(e.target.closest('#socRmImg')){socImg='';compState();return}
+  if(e.target.closest('#socPost')){const t=$('#socTxt').value.trim();if((!t&&!socImg)||socBusy)return;socBusy=true;compState();
+    try{await SScloud.createPost(t,socImg);$('#socTxt').value='';socImg='';banner('Posted!')}catch(err){banner('Couldn’t post ('+(err.code||err.message)+').',true)}
+    socBusy=false;compState()}});
+$('#socFeed').addEventListener('input',e=>{const i=e.target.closest('[data-cin]');if(i)socDraft[i.dataset.cin]=i.value});
+$('#socFeed').addEventListener('submit',async e=>{const f=e.target.closest('[data-cf]');if(!f)return;e.preventDefault();const pid=f.dataset.cf,i=f.querySelector('input'),t=i.value.trim();if(!t)return;
+  i.disabled=true;try{await SScloud.addComment(pid,t);socDraft[pid]='';i.value=''}catch(err){banner('Couldn’t comment ('+(err.code||err.message)+').',true)}i.disabled=false;i.focus()});
+$('#socFeed').addEventListener('click',async e=>{
+  if(e.target.closest('#socSign')){setMode(false);openM('#auth');return}
+  if(e.target.closest('#socMoreBtn')){socN+=15;if(socUnsub){socUnsub();socUnsub=null}socSub();return}
+  const m=e.target.closest('[data-more]');if(m){socMore.add(m.dataset.more);renderFeed();return}
+  const r=e.target.closest('[data-rx]');if(r){const p=socPosts.find(x=>x.id===r.dataset.pid),cur=p&&p.rx?p.rx[me.uid]:null;
+    try{await SScloud.react(r.dataset.pid,cur===r.dataset.rx?null:r.dataset.rx)}catch(err){banner('Couldn’t react ('+(err.code||err.message)+').',true)}return}
+  const c=e.target.closest('[data-cm]');if(c){toggleCm(c.dataset.cm);return}
+  const im=e.target.closest('[data-img]');if(im){const p=socPosts.find(x=>x.id===im.dataset.img);if(p){$('#imgBox').innerHTML=`<img src="${p.img}" alt="Posted photo">`;openM('#imgM')}return}
+  const v=e.target.closest('[data-visit-u]');if(v&&v.dataset.visitU){visit(v.dataset.visitU);return}
+  const dp=e.target.closest('[data-delp]');if(dp){if(!dp.classList.contains('sure')){dp.classList.add('sure');dp.textContent='Delete post?';setTimeout(()=>{if(dp.isConnected){dp.classList.remove('sure');dp.textContent='Delete'}},3000);return}
+    dp.disabled=true;try{await SScloud.deletePost(dp.dataset.delp);banner('Post deleted.')}catch(err){banner('Couldn’t delete ('+(err.code||err.message)+').',true)}return}
+  const dc=e.target.closest('[data-delc]');if(dc){if(!dc.classList.contains('sure')){dc.classList.add('sure');dc.textContent='Delete comment?';setTimeout(()=>{if(dc.isConnected){dc.classList.remove('sure');dc.textContent='Delete'}},3000);return}
+    try{await SScloud.delComment(dc.dataset.pid,dc.dataset.delc)}catch(err){banner('Couldn’t delete ('+(err.code||err.message)+').',true)}}
+});
 window.SS={store,banner,note,
   kingdom(k){kd=k;if(kSel&&kSel!=='TH'&&!(kd.b||{})[kSel])kSel=null;renderKingdom();kFixReserved()},
-  board(list){lbData=list;renderLb();renderBuckets();renderKingdom()},
+  board(list){lbData=list;renderLb();renderBuckets();renderKingdom();if(socPosts)renderFeed()},
   lb(t,ok){const n=$('#lbNote');n.hidden=false;n.textContent=t;n.className='lbn'+(ok?'':' bad')},
   offline:()=>LS.get('ss-stars',[]).filter(s=>s&&s.id&&s.end),
   clearOffline(){LS.set('ss-stars',[])},
-  ready(){cloudOK=true;renderAcct()},
-  failed(){cloudOK=false;renderAcct();note('Online features couldn’t load, so you’re offline. Stars are saved on this laptop.')},
-  signedIn(u){me=u;key='ss-acct-'+u.uid;items=LS.get(key,[]);renderAll();note('Signed in as '+u.name+'. Your stars sync to your account.')},
-  signedOut(){me=null;lbData=null;kd=null;kSel=null;kPlace=null;if(kOpen)closeKingdom();closeM('#bankM');$('#lbNote').hidden=true;store.push=store.del=null;key='ss-stars';items=LS.get(key,[]).filter(s=>s&&s.id&&s.end);renderAll();note('Not signed in. Stars are saved on this laptop only — sign in to keep them in your account.')},
+  ready(){cloudOK=true;renderAcct();renderSocial()},
+  failed(){cloudOK=false;renderAcct();renderFeed();note('Online features couldn’t load, so you’re offline. Stars are saved on this laptop.')},
+  signedIn(u){me=u;key='ss-acct-'+u.uid;items=LS.get(key,[]);renderAll();renderSocial();note('Signed in as '+u.name+'. Your stars sync to your account.')},
+  signedOut(){socStop();me=null;lbData=null;kd=null;kSel=null;kPlace=null;if(kOpen)closeKingdom();closeM('#bankM');$('#lbNote').hidden=true;store.push=store.del=null;key='ss-stars';items=LS.get(key,[]).filter(s=>s&&s.id&&s.end);renderAll();renderFeed();note('Not signed in. Stars are saved on this laptop only — sign in to keep them in your account.')},
   setItems(a){items=a;saveI();renderAll()}};
 
 $('#bigp').setAttribute('d',starPath(100,106,94));
 /* ---------- app screens ---------- */
-const VIEWS=['study','progress','ranks','kingdom','pdf'];
+const VIEWS=['study','progress','ranks','social','kingdom','pdf'];
 function showView(v){if(!VIEWS.includes(v))v='study';
   for(const el of document.querySelectorAll('.view'))el.hidden=el.dataset.view!==v;
   for(const b of $('#nav').children)b.toggleAttribute('aria-current',false),b.dataset.v===v&&b.setAttribute('aria-current','page');
-  LS.set('ss-view',v);window.scrollTo(0,0);if(v==='progress')draw();
+  LS.set('ss-view',v);window.scrollTo(0,0);if(v==='progress')draw();if(v==='social')renderSocial();
   document.body.classList.toggle('onpdf',v==='pdf');if(v==='pdf'&&!$('#pdfFrame').src)$('#pdfFrame').src='pdf.html'}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;if(location.hash!=='#'+b.dataset.v)location.hash=b.dataset.v;else showView(b.dataset.v)});
 window.addEventListener('hashchange',()=>showView(location.hash.slice(1)));
