@@ -143,9 +143,32 @@ async function ensureBoard(uid, prof, docs) {
   if (s.exists()) return;
   const imp = Math.round(docs.filter(x => x.kind !== 'r').reduce((a, x) => a + (+x.min || 0), 0));
   await F.setDoc(bref, { name: prof.name, photo: (prof.photo || '').length <= 60000 ? (prof.photo || '') : '',
-    min: 0, hours: {}, imp, lastEnd: Date.now(), last: '', days: [], win: 0, impAt: F.serverTimestamp() });
+    min: 0, hours: {}, imp, lastEnd: Date.now(), last: '', days: [], win: 0, impAt: F.serverTimestamp(), cur: { d: 0, m: 0 } });
 }
 let pruned = false;
+// The leaderboard fields that change when a session of `add` new minutes is counted.
+function boardAdd(c, add) {
+  const k = String(Math.floor(c.end / 3600000)), dk = Math.floor(c.end / DAY), cur = myBoard.cur;
+  const L = Array.isArray(myBoard.days) ? myBoard.days : [];
+  const same = cur && cur.d === dk;
+  const days = same ? L : (cur && cur.m > 0 ? L.concat([cur]) : L);
+  return [new F.FieldPath('hours', k), ((myBoard.hours || {})[k] || 0) + add,
+    'min', (myBoard.min || 0) + add, 'lastEnd', c.end, 'last', c.id, 'days', days,
+    'cur', { d: dk, m: same ? cur.m + add : add }, 'win', (myBoard.win || 0) + add];
+}
+const addOf = c => c.start >= myBoard.lastEnd ? c.min : Math.floor((c.end - myBoard.lastEnd) / 60000);
+// Count sessions that were saved but missed by the leaderboard (oldest first, one at a time).
+let lastDocs = [], pushing = 0;
+async function catchUp() {
+  if (!myBoard || !Array.isArray(myBoard.days) || pushing) return false;
+  const s = lastDocs.filter(x => x.kind === 's' && x.src === 'online' && x.end > myBoard.lastEnd && x.end < Date.now() - 180000).sort((a, b) => a.end - b.end)[0];
+  if (!s) return false;
+  const add = addOf(s);
+  if (add <= 0) return false;
+  await F.updateDoc(bref, ...boardAdd(s, add));
+  SS.lb(`+${add} min from an earlier session added to the leaderboard.`, 1);
+  return true;
+}
 // Keep the 100-day window up to date: upgrade old entries once, then drop days older than 100 days.
 let tidying = false;
 async function tidyDays() {
@@ -154,10 +177,12 @@ async function tidyDays() {
   tidying = true;
   try {
     if (!Array.isArray(myBoard.days)) {
-      await F.updateDoc(bref, { days: myBoard.min > 0 ? [{ d: today, m: myBoard.min }] : [], win: myBoard.min || 0, impAt: F.serverTimestamp() });
+      await F.updateDoc(bref, { days: [], cur: { d: today, m: myBoard.min || 0 }, win: myBoard.min || 0, impAt: F.serverTimestamp() });
     } else if (myBoard.days.length && myBoard.days[0].d <= today - 100) {
       await F.updateDoc(bref, { days: myBoard.days.slice(1), win: (myBoard.win || 0) - myBoard.days[0].m });
-    }
+    } else if (myBoard.cur && myBoard.cur.m > 0 && myBoard.cur.d <= today - 100) {
+      await F.updateDoc(bref, { cur: { d: myBoard.cur.d, m: 0 }, win: (myBoard.win || 0) - myBoard.cur.m });
+    } else if (await catchUp()) {}
     else { tidying = false; return; }
     tidying = false; setTimeout(tidyDays, 400); return;
   } catch (e) { SS.note('Couldn’t update your 100-day stars (' + (e.code || e.message) + ').'); }
@@ -180,21 +205,19 @@ A.onAuthStateChanged(auth, async u => {
   try {
     const { data, fresh } = await ensureUser(u);
     pendingName = '';
-    SS.store.push = async x => {
+    SS.store.push = async x => { pushing++; try { await pushOne(x); } finally { pushing--; } };
+    const pushOne = async x => {
       const c = clean(x, 'online'), r = sref(u.uid, x.id);
       if (c.kind === 's') {
         if (!myBoard) SS.lb('Saved, but your leaderboard entry wasn’t ready, so this session wasn’t counted. Reload the app.', 0);
         else {
           // Minutes not already counted (a session that overlaps the last counted one adds only its new part).
-          const add = c.start >= myBoard.lastEnd ? c.min : Math.floor((c.end - myBoard.lastEnd) / 60000);
+          const add = addOf(c);
           if (add <= 0) SS.lb('Saved, but this time was already counted on the leaderboard.', 0);
           else {
-            const k = String(Math.floor(c.end / 3600000)), b = F.writeBatch(db), dk = Math.floor(c.end / DAY);
-            const L = Array.isArray(myBoard.days) ? myBoard.days : [], last = L[L.length - 1];
-            const days = last && last.d === dk ? L.slice(0, -1).concat([{ d: dk, m: last.m + add }]) : L.concat([{ d: dk, m: add }]);
+            const b = F.writeBatch(db);
             b.set(r, c);
-            b.update(bref, new F.FieldPath('hours', k), ((myBoard.hours || {})[k] || 0) + add,
-              'min', (myBoard.min || 0) + add, 'lastEnd', c.end, 'last', c.id, 'days', days, 'win', (myBoard.win || 0) + add);
+            b.update(bref, ...boardAdd(c, add));
             try { await b.commit(); SS.lb(`+${add} min added to the leaderboard.`, 1); return; }
             catch (e) { SS.lb('Saved, but it couldn’t be counted on the leaderboard (' + (e.code || e.message) + '). Please send Claude a screenshot of this.', 0); }
           }
@@ -209,7 +232,7 @@ A.onAuthStateChanged(auth, async u => {
     let boardChecked = false;
     unsubs.push(F.onSnapshot(F.collection(db, 'users', u.uid, 'sessions'), s => {
       const docs = s.docs.map(d => d.data());
-      SS.setItems(docs);
+      lastDocs = docs; SS.setItems(docs); tidyDays();
       if (!boardChecked) {
         boardChecked = true;
         ensureBoard(u.uid, data, docs).catch(e => { boardChecked = false; SS.lb('Couldn’t join the leaderboard (' + (e.code || e.message) + ').', 0); });

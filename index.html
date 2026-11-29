@@ -695,7 +695,8 @@ let kDrag=null,kNoClick=false,kFixing=false;
 let kd=null,kSel=null,kPlace=null,kHover=null,kBusy=false,kOpen=false,kZoom=LS.get('ss-kz',1),bankN=1;
 /* 100-day stars: levels and the main leaderboard count only stars earned in the last 100 days */
 const tsMs=t=>!t?0:t.toMillis?t.toMillis():t.seconds?t.seconds*1000:+t;
-function bWin(r){if(!Array.isArray(r.days))return +r.min||0;const t=Math.floor(Date.now()/DAYMS);return r.days.reduce((a,x)=>a+(x.d>t-100?+x.m||0:0),0)}
+const bDays=r=>(Array.isArray(r.days)?r.days:[]).concat(r.cur&&r.cur.m?[r.cur]:[]);
+function bWin(r){if(!Array.isArray(r.days))return +r.min||0;const t=Math.floor(Date.now()/DAYMS);return bDays(r).reduce((a,x)=>a+(x.d>t-100?+x.m||0:0),0)}
 const bImpOk=r=>!r.impAt||Date.now()<tsMs(r.impAt)+100*DAYMS;
 const lvStars=r=>Math.floor((bWin(r)+(bImpOk(r)?+r.imp||0:0))/60);
 const myRow=()=>me&&lbData&&lbData.find(r=>r.id===me.uid);
@@ -707,7 +708,7 @@ function bankCalc(){const b=myRow();if(!b||!kd)return{ready:0,base:0,total:0,ex:
 const kReady=()=>bankCalc().ready;
 function nextExpiry(c){if(!c.ready)return null;let skip=c.base*60-(c.T-c.W);const it=[];
   if(bImpOk(c.b)&&+c.b.imp)it.push([tsMs(c.b.impAt)||Date.now(),+c.b.imp]);
-  const t=Math.floor(Date.now()/DAYMS);(Array.isArray(c.b.days)?c.b.days:[]).forEach(x=>{if(x.d>t-100)it.push([x.d*DAYMS,+x.m||0])});
+  const t=Math.floor(Date.now()/DAYMS);bDays(c.b).forEach(x=>{if(x.d>t-100)it.push([x.d*DAYMS,+x.m||0])});
   for(const [ms,m] of it){if(skip>=m){skip-=m;continue}return ms+100*DAYMS}return null}
 /* miners */
 function minerInfo(){if(!kd)return null;const mc=+kd.mc||0,mr=+kd.mr||0,ml=tsMs(kd.ml)||null,days=ml?Math.max(0,Math.floor((Date.now()-30000-ml)/DAYMS)):0;

@@ -1,5 +1,5 @@
 // Study Stars service worker: answers notification buttons and lets the app work offline.
-const CACHE = 'study-stars-v13';
+const CACHE = 'study-stars-v14';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'cloud.js', 'pdf.html'];
 
 self.addEventListener('install', e => {
