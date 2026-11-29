@@ -219,6 +219,8 @@ button.sure{border-color:var(--red);color:var(--red)}
 .ki{width:46px;height:64px;flex:none}.kcard.sel .ki{width:64px;height:88px}
 .bkstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 16px}
 .bkstats div{background:var(--panel);border-radius:14px;padding:10px 12px}.bkstats small{color:var(--soft);font-size:13px;display:block}.bkstats b{font:600 24px Outfit,sans-serif}
+.kcard.mine{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(160deg,light-dark(#fff6d6,#3b2f17),light-dark(#ffe9a8,#4a3712));border-color:transparent;margin-top:12px}.kcard.mine b{display:block;font:600 18px Outfit,sans-serif}
+.bkwarn{background:var(--red2);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .bkx{display:grid;gap:12px;margin-bottom:14px}.bkn{font-size:18px;min-width:150px;text-align:center}.bkx .big{width:100%}
 @media(max-width:860px){.khome{grid-template-columns:minmax(0,1fr)}.kbody{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,42vh)}.kpanel{border-left:0;border-top:1px solid var(--line)}}
 .lb li.vis{cursor:pointer}.lb li.vis:hover{border-color:var(--vio)}.lb li.vis:focus-visible{outline:3px solid var(--vio)}
@@ -285,8 +287,8 @@ button.sure{border-color:var(--red);color:var(--red)}
 
 <div class="view" data-view="ranks" hidden>
 <section class="band"><div class="wrap">
-  <div class="top"><h1>Leaderboard</h1><div class="row" id="lbTabs"><button data-w="all">All time</button><button data-w="week">Last 7 days</button><button data-w="day">Last 24 hours</button></div></div>
-  <p class="sub" style="margin:0">Ranked by stars earned while signed in (1 star = 1 hour). Your level counts all your stars. Tap a player to visit their kingdom.</p>
+  <div class="top"><h1>Leaderboard</h1><div class="row" id="lbTabs"><button data-w="all">Last 100 days</button><button data-w="week">Last 7 days</button><button data-w="day">Last 24 hours</button></div></div>
+  <p class="sub" style="margin:0">Ranked by stars earned while signed in (1 star = 1 hour). Stars count for 100 days, so levels drop if you stop studying. Tap a player to visit their kingdom.</p>
   <p class="lbn" id="lbNote" hidden></p>
   <div id="lb"></div>
 </div></section>
@@ -664,7 +666,7 @@ $('#delGo').addEventListener('click',async()=>{const b=$('#delGo');b.disabled=tr
 $('#pOut').addEventListener('click',async()=>{try{await SScloud.out()}catch(e){}closeM('#prof')});
 /* ---------- leaderboard ---------- */
 let lbData=null,lbWin=LS.get('ss-lbw','all');
-function lbVal(r,w){if(w==='all')return +r.min||0;const cut=Math.floor(Date.now()/36e5)-(w==='week'?168:24);let m=0;
+function lbVal(r,w){if(w==='all')return bWin(r);const cut=Math.floor(Date.now()/36e5)-(w==='week'?168:24);let m=0;
   for(const k in (r.hours||{}))if(+k>cut)m+=+r.hours[k]||0;return m}
 function renderLb(){const el=$('#lb');
   for(const b of $('#lbTabs').children)b.setAttribute('aria-pressed',b.dataset.w===lbWin);
@@ -675,7 +677,7 @@ function renderLb(){const el=$('#lb');
     .sort((a,b)=>b.v-a.v||String(a.name).localeCompare(String(b.name)));
   let rank=0,prev=null;rows.forEach((r,i)=>{if(r.v!==prev){rank=i+1;prev=r.v}r.rank=rank});
   const top=rows.slice(0,50),mine=rows.find(r=>r.id===me.uid),extra=mine&&!top.includes(mine);
-  const row=r=>{const st=Math.floor(r.v/60),lv=levelOf(Math.floor(((+r.imp||0)+(+r.min||0))/60)),you=r.id===me.uid;
+  const row=r=>{const st=Math.floor(r.v/60),lv=levelOf(lvStars(r)),you=r.id===me.uid;
     return `<li class="${you?'you':'vis'}"${you?'':` data-visit="${esc(r.id)}" tabindex="0" title="Visit ${esc(r.name)}’s kingdom"`}><span class="rk${r.rank<=3&&r.v>0?' m'+r.rank:''}">${r.rank}</span>${avatar(r.photo,r.name,'av')}<span class="nm"><b>${esc(r.name)}${you?' · You':''}</b><small>${esc(lv.name)}</small></span><span class="sc"><b>${st}★</b><small>${fmtM(r.v)}</small></span></li>`};
   el.innerHTML=rows.length?`<ol class="lb">${top.map(row).join('')}${extra?'<li class="gap">⋯</li>'+row(mine):''}</ol>`
     :'<p class="sub" style="margin-top:14px">No players yet.</p>';
@@ -683,16 +685,37 @@ function renderLb(){const el=$('#lb');
 $('#lbTabs').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;lbWin=b.dataset.w;LS.set('ss-lbw',lbWin);renderLb()});
 $('#lb').addEventListener('click',e=>{if(e.target.closest('#lbSign')){setMode(false);openM('#auth')}});
 /* ---------- kingdom ---------- */
-const KB={"fence": {"n": ["Wooden Fence", "Stone Wall", "Iron Wall"], "c": [5, 15, 40], "s": [0, 5, 30]}, "tree": {"n": ["Tree", "Big Tree", "Cherry Blossom"], "c": [5, 15, 40], "s": [0, 5, 30]}, "well": {"n": ["Well", "Stone Well", "Fountain"], "c": [15, 45, 120], "s": [0, 15, 60]}, "house": {"n": ["Hut", "Stone House", "Manor"], "c": [20, 60, 150], "s": [0, 15, 60]}, "farm": {"n": ["Farm", "Big Farm", "Orchard"], "c": [25, 70, 160], "s": [0, 15, 60]}, "tower": {"n": ["Watchtower", "Stone Tower", "Wizard Tower"], "c": [40, 100, 250], "s": [5, 30, 100]}, "library": {"n": ["Library", "Grand Library", "University"], "c": [80, 200, 500], "s": [15, 60, 175]}, "statue": {"n": ["Star Statue", "Golden Statue", "Monument of Madness"], "c": [100, 300, 1000], "s": [30, 100, 600]}, "castle": {"n": ["Keep", "Castle", "Royal Palace"], "c": [300, 700, 1500], "s": [60, 175, 400]}};
-const KORDER=['fence','tree','well','house','farm','tower','library','statue','castle'];
-const KN=12,TW=64,TH=32,OX=KN*TW/2,OY=96,KD=18;
+const KB={"fence":{"n":["Wooden Fence","Stone Wall","Iron Wall"],"c":[5,15,40],"s":[0,5,30]},"tree":{"n":["Tree","Big Tree","Cherry Blossom"],"c":[5,15,40],"s":[0,5,30]},"well":{"n":["Well","Stone Well","Fountain"],"c":[15,45,120],"s":[0,15,60]},"house":{"n":["Hut","Stone House","Manor"],"c":[20,60,150],"s":[0,15,60]},"farm":{"n":["Farm","Big Farm","Orchard"],"c":[25,70,160],"s":[0,15,60]},"tower":{"n":["Watchtower","Stone Tower","Wizard Tower"],"c":[40,100,250],"s":[5,30,100]},"library":{"n":["Library","Grand Library","University"],"c":[80,200,500],"s":[15,60,175]},"statue":{"n":["Star Statue","Golden Statue","Monument of Madness"],"c":[100,300,1000],"s":[30,100,600]},"castle":{"n":["Keep","Castle","Royal Palace"],"c":[300,700,1500],"s":[60,175,400]},"miner":{"n":["Aca Miner","Aca Miner Lv 2","Aca Miner Lv 3","Aca Miner Lv 4","Aca Miner Lv 5"],"c":[50,50,100,200,300],"s":[0,30,100,275,600]}};
+const MRATE=[5,10,20,35,50],DAYMS=864e5;
+const KORDER=['miner','fence','tree','well','house','farm','tower','library','statue','castle'];
+const LMIN=-4,LMAX=15,GMIN=-7,GMAX=18,GN=GMAX-GMIN+1,TW=64,TH=32,OX=GN*TW/2,OY=140,KD=18;
+const inLand=(x,y)=>x>=LMIN&&x<=LMAX&&y>=LMIN&&y<=LMAX;
 const RES=['5_5','5_6','6_5','6_6'];
 let kDrag=null,kNoClick=false,kFixing=false;
 let kd=null,kSel=null,kPlace=null,kHover=null,kBusy=false,kOpen=false,kZoom=LS.get('ss-kz',1),bankN=1;
-function myStars(){const b=me&&lbData&&lbData.find(r=>r.id===me.uid);return b?Math.floor(((+b.imp||0)+(+b.min||0))/60):goldN()}
-const kReady=()=>kd?Math.max(0,myStars()-(+kd.conv||0)):0;
+/* 100-day stars: levels and the main leaderboard count only stars earned in the last 100 days */
+const tsMs=t=>!t?0:t.toMillis?t.toMillis():t.seconds?t.seconds*1000:+t;
+function bWin(r){if(!Array.isArray(r.days))return +r.min||0;const t=Math.floor(Date.now()/DAYMS);return r.days.reduce((a,x)=>a+(x.d>t-100?+x.m||0:0),0)}
+const bImpOk=r=>!r.impAt||Date.now()<tsMs(r.impAt)+100*DAYMS;
+const lvStars=r=>Math.floor((bWin(r)+(bImpOk(r)?+r.imp||0:0))/60);
+const myRow=()=>me&&lbData&&lbData.find(r=>r.id===me.uid);
+function myStars(){const b=myRow();if(b)return lvStars(b);const cut=Date.now()-100*DAYMS;return Math.floor(sess().filter(s=>s.end>cut).reduce((a,s)=>a+(+s.min||0),0)/60)}
+/* Bank: stars not exchanged within 100 days of earning them expire (oldest first) */
+function bankCalc(){const b=myRow();if(!b||!kd)return{ready:0,base:0,total:0,ex:0,conv:0};
+  const T=(+b.imp||0)+(+b.min||0),W=bWin(b)+(bImpOk(b)?+b.imp||0:0),total=Math.floor(T/60),ex=Math.floor((T-W)/60),conv=+kd.conv||0,base=Math.max(conv,ex);
+  return{ready:Math.max(0,total-base),base,total,ex,conv,T,W,b}}
+const kReady=()=>bankCalc().ready;
+function nextExpiry(c){if(!c.ready)return null;let skip=c.base*60-(c.T-c.W);const it=[];
+  if(bImpOk(c.b)&&+c.b.imp)it.push([tsMs(c.b.impAt)||Date.now(),+c.b.imp]);
+  const t=Math.floor(Date.now()/DAYMS);(Array.isArray(c.b.days)?c.b.days:[]).forEach(x=>{if(x.d>t-100)it.push([x.d*DAYMS,+x.m||0])});
+  for(const [ms,m] of it){if(skip>=m){skip-=m;continue}return ms+100*DAYMS}return null}
+/* miners */
+function minerInfo(){if(!kd)return null;const mc=+kd.mc||0,mr=+kd.mr||0,ml=tsMs(kd.ml)||null,days=ml?Math.max(0,Math.floor((Date.now()-30000-ml)/DAYMS)):0;
+  return{mc,mr,ml,days,amt:days*mr,next:ml?ml+(days+1)*DAYMS:null}}
+async function minerPrep(){const m=minerInfo();if(m&&m.ml&&m.days>=1)await SScloud.claim(m.days)}
+const hmLeft=ms=>{const s=Math.max(0,ms-Date.now())/1000,hh=Math.floor(s/3600),mm=Math.floor(s%3600/60);return hh?hh+' h '+mm+' min':mm+' min'};
 const coin=()=>'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc400" stroke="#b07800" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff3cf" stroke-width="1.5"/><text x="12" y="16" text-anchor="middle" font-size="9" font-weight="700" fill="#6b4500" font-family="Inter,sans-serif">A</text></svg>';
-const tc=(x,y)=>[OX+(x-y)*TW/2,OY+(x+y)*TH/2+TH/2];
+const tc=(x,y)=>[OX+(x-y)*TW/2,OY+(x+y-2*GMIN)*TH/2+TH/2];
 const P=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
 function shade(hex,f){const n=parseInt(hex.slice(1),16),c=v=>Math.max(0,Math.min(255,Math.round(v*f)));
   return '#'+((1<<24)|(c(n>>16)<<16)|(c(n>>8&255)<<8)|c(n&255)).toString(16).slice(1)}
@@ -748,6 +771,13 @@ function sprite(k,t,cx,cy){let s='';
     if(t>=1)s+=`<circle cx="${cx}" cy="${cy-18-r}" r="${r+9}" fill="${t===2?'#c17bff':'#ffe14d'}" opacity=".35"/>`;
     s+=`<path d="${starPath(cx,cy-18-r,r)}" fill="${col}" stroke="${shade(col,.6)}" stroke-width="1"/>`;
     break}
+  case 'miner':{const c=['#8f8577','#9a8d7b','#a8977f','#b59f82','#c4a77f'][t],a=TW/2*.8,b=TH/2*.8;
+    s+=shadow(cx,cy,.4)+prism(cx,cy,.8,6,c)+roof(cx,cy,.82,6,20+3*t,shade(c,1.08));
+    const dx=cx-a*.42,dy=cy+b*.5-2;s+=`<path d="M${dx-8} ${dy+1} L${dx-8} ${dy-9} Q${dx} ${dy-19} ${dx+8} ${dy-5} L${dx+8} ${dy+5} Z" fill="#2a1d12" stroke="#8b5a2b" stroke-width="2.2"/>`;
+    const [x,y]=off(cx,cy,.36,.12);s+=prism(x,y,.24,7,'#7a4b28');
+    for(let i=0;i<=t;i++)s+=`<circle cx="${x-6+i*3}" cy="${y-9-(i%2)*2}" r="3" fill="#ffc400" stroke="#b07800" stroke-width=".8"/>`;
+    s+=`<rect x="${cx+2}" y="${cy-20-3*t-14}" width="18" height="11" rx="3" fill="#ffc400" stroke="#b07800"/><text x="${cx+11}" y="${cy-20-3*t-5.5}" text-anchor="middle" font-size="8" font-weight="700" fill="#5a3d00" font-family="Inter,sans-serif">+${MRATE[t]}</text>`;
+    break}
   case 'castle':{const c=['#d8cdb8','#c7d3e6','#fff4dc'][t],rf=['#ff4d2e','#1f7ae0','#ffc400'][t],h=28+6*t,sc=.86,a=TW/2*sc,b=TH/2*sc;
     s+=shadow(cx,cy,.45)+prism(cx,cy,sc,h,c);
     s+=`<polygon points="${P([[cx-4,cy+b-1],[cx+4,cy+b-1],[cx+4,cy+b-14],[cx-4,cy+b-14]])}" fill="#6b3d1f"/>`;
@@ -775,20 +805,36 @@ function townHall(cx,cy,o,sfx){const lv=o?o.lv:0,t=lv>=7?2:lv>=4?1:0,wall=['#ffd
 const thName=o=>['Town Hall','Stone Town Hall','Golden Town Hall'][o.lv>=7?2:o.lv>=4?1:0];
 const myOwner=()=>({photo:me?me.photo:'',name:me?me.name:'',lv:levelOf(myStars()).i});
 const hsh=(x,y)=>((x*73856093)^(y*19349663))>>>0;
+/* surroundings: mountains (back-left), forest (back-right and front-right), beach and sea (front-left) */
+function zoneOf(x,y){if(inLand(x,y))return'land';if(x<LMIN)return'mtn';if(y>LMAX)return y===LMAX+1&&x<=LMAX+1?'sand':'sea';return'forest'}
+const ZC={land:['#5fd04a','#6edb57'],mtn:['#a09380','#958873'],forest:['#2f9a40','#2a8e3a'],sand:['#f5df9a','#efd68b'],sea:['#3db4e6','#36a9dc']};
+function pine(x,y,h,g){return `<rect x="${x-1.6}" y="${y-6}" width="3.2" height="7" fill="#6b4423"/><polygon points="${P([[x-9,y-5],[x+9,y-5],[x,y-5-h*.55]])}" fill="${shade(g,.85)}"/><polygon points="${P([[x-7,y-5-h*.3],[x+7,y-5-h*.3],[x,y-5-h*.85]])}" fill="${g}"/><polygon points="${P([[x-5,y-5-h*.55],[x+5,y-5-h*.55],[x,y-5-h*1.05]])}" fill="${shade(g,1.12)}"/>`}
+function palm(x,y){return `<path d="M${x} ${y} Q${x+3} ${y-14} ${x+7} ${y-24}" stroke="#9a6b3a" stroke-width="2.6" fill="none"/>`+[[-14,-2],[12,-4],[-6,-12],[8,8],[-12,8]].map(([u,v])=>`<path d="M${x+7} ${y-24} Q${x+7+u*.6} ${y-30+v*.4} ${x+7+u} ${y-22+v*.6}" stroke="#2fa84a" stroke-width="3.2" fill="none" stroke-linecap="round"/>`).join('')}
+function mountain(x,y,w,hh){const c1='#8b7d6b',c2='#6f6354',sn=hh>70;
+  return `<polygon points="${P([[x-w,y+6],[x,y+6+w*.35],[x,y-hh]])}" fill="${c1}"/><polygon points="${P([[x,y+6+w*.35],[x+w,y+6],[x,y-hh]])}" fill="${c2}"/>`
+    +(sn?`<polygon points="${P([[x-w*.28,y-hh+hh*.3],[x,y-hh+hh*.36],[x,y-hh]])}" fill="#ffffff"/><polygon points="${P([[x,y-hh+hh*.36],[x+w*.28,y-hh+hh*.3],[x,y-hh]])}" fill="#dfe8f2"/>`:'')}
+function ringDeco(x,y,cx,cy){const z=zoneOf(x,y),hs=hsh(x+40,y+40);
+  if(z==='forest'){const g=['#1f7a34','#2a8f3f','#3aa64a','#1d6b2f'][hs%4];let s=pine(cx-6+hs%7,cy+2,26+hs%14,g);if(hs%3)s+=pine(cx+8-hs%5,cy+7,20+hs%10,['#2a8f3f','#3aa64a'][hs%2]);return s}
+  if(z==='mtn'){if((x+y+hs)%3===0)return mountain(cx,cy,40+hs%22,55+hs%60);return hs%2?prism(cx-6,cy+2,.18,6,'#8c8174')+prism(cx+7,cy+5,.12,4,'#7d7366'):''}
+  if(z==='sand'&&hs%3===0)return palm(cx-4,cy+4);return ''}
 function mapSvg(b,live,own){
-  const Lc=[OX-KN*TW/2,OY+KN*TH/2],Bc=[OX,OY+KN*TH],Rc=[OX+KN*TW/2,OY+KN*TH/2];
-  let g=`<polygon points="${P([Lc,Bc,[Bc[0],Bc[1]+KD],[Lc[0],Lc[1]+KD]])}" fill="#c4702f"/><polygon points="${P([Bc,Rc,[Rc[0],Rc[1]+KD],[Bc[0],Bc[1]+KD]])}" fill="#9a5222"/>`
-    +`<polygon points="${P([[Lc[0],Lc[1]+KD-5],[Bc[0],Bc[1]+KD-5],[Bc[0],Bc[1]+KD],[Lc[0],Lc[1]+KD]])}" fill="#7a3f17"/><polygon points="${P([[Bc[0],Bc[1]+KD-5],[Rc[0],Rc[1]+KD-5],[Rc[0],Rc[1]+KD],[Bc[0],Bc[1]+KD]])}" fill="#5e2f10"/><g class="kt">`;
-  for(let y=0;y<KN;y++)for(let x=0;x<KN;x++){const [cx,cy]=tc(x,y);g+=`<polygon data-k="${x}_${y}" points="${P([[cx-TW/2,cy],[cx,cy+TH/2],[cx+TW/2,cy],[cx,cy-TH/2]])}" fill="${(x+y)%2?'#5fd04a':'#6edb57'}"/>`}
+  const Lc=tc(GMIN-.5,GMAX+.5),Bc=tc(GMAX+.5,GMAX+.5),Rc=tc(GMAX+.5,GMIN-.5),W=GN*TW,H=Bc[1]+KD+8;
+  let g=`<polygon points="${P([Lc,Bc,[Bc[0],Bc[1]+KD],[Lc[0],Lc[1]+KD]])}" fill="#1f86b8"/><polygon points="${P([Bc,Rc,[Rc[0],Rc[1]+KD],[Bc[0],Bc[1]+KD]])}" fill="#8a4a1e"/><g class="kt">`;
+  const deco=[];
+  for(let y=GMIN;y<=GMAX;y++)for(let x=GMIN;x<=GMAX;x++){const [cx,cy]=tc(x,y),z=zoneOf(x,y),f=ZC[z][(x+y)&1],land=z==='land';
+    g+=`<polygon${land?` data-k="${x}_${y}"`:''} points="${P([[cx-TW/2,cy],[cx,cy+TH/2],[cx+TW/2,cy],[cx,cy-TH/2]])}" fill="${f}"/>`;
+    if(z==='sea'&&hsh(x,y)%3===0)g+=`<path d="M${cx-10} ${cy} q5 -4 10 0 t10 0" stroke="#e6f7ff" stroke-width="1.6" fill="none" opacity=".7"/>`;
+    if(!land){const d=ringDeco(x,y,cx,cy);if(d)deco.push({x,y,html:d})}}
   g+='</g><g style="pointer-events:none">';
-  for(let y=0;y<KN;y++)for(let x=0;x<KN;x++){if((b&&b[x+'_'+y])||RES.includes(x+'_'+y))continue;const h=hsh(x,y);if(h%6)continue;const [cx,cy]=tc(x,y),col=['#ff5fa2','#ffe14d','#ffffff','#b388ff'][h%4];
+  for(let y=LMIN;y<=LMAX;y++)for(let x=LMIN;x<=LMAX;x++){if((b&&b[x+'_'+y])||RES.includes(x+'_'+y))continue;const h=hsh(x,y);if(h%6)continue;const [cx,cy]=tc(x,y),col=['#ff5fa2','#ffe14d','#ffffff','#b388ff'][h%4];
     g+=`<circle cx="${cx-6+h%9}" cy="${cy-2+h%5}" r="2" fill="${col}"/><circle cx="${cx+4-h%7}" cy="${cy+3-h%4}" r="1.6" fill="${col}"/>`}
   g+='</g><g id="kHi'+(live?'':'v')+'" style="pointer-events:none"></g><g class="kb">';
   const keys=Object.keys(b||{}).filter(k=>Array.isArray(b[k])&&KB[b[k][0]]&&!RES.includes(k)).map(k=>{const [x,y]=k.split('_').map(Number);return {k,x,y}});
-  keys.push({th:1,x:5.5,y:5.5});keys.sort((p,q)=>(p.x+p.y)-(q.x+q.y)||p.x-q.x);
-  for(const it of keys){if(it.th){const [cx,cy]=tc(5.5,5.5),o=own||{};g+=`<g data-th="1"${live&&kSel==='TH'?' class="sel"':''}><title>${esc(thName({lv:o.lv||0}))}</title>${townHall(cx,cy,o,live?'L':'V')}</g>`;continue}
-    const {k,x,y}=it,[cx,cy]=tc(x,y),[ty,tr]=b[k];g+=`<g data-k="${k}"${live&&k===kSel?' class="sel"':''}${kDrag&&kDrag.on&&kDrag.from===k?' style="opacity:.3"':''}><title>${esc(KB[ty].n[tr])}</title>${sprite(ty,tr,cx,cy)}</g>`}
-  return `<svg class="kmap" viewBox="0 0 ${KN*TW} ${OY+KN*TH+KD+8}" role="img" aria-label="Kingdom map">${g}</g>${live?'<g id="kGhost" opacity=".65" style="pointer-events:none"></g>':''}</svg>`;
+  keys.push({th:1,x:5.5,y:5.5});deco.forEach(d=>keys.push(d));keys.sort((p,q)=>(p.x+p.y)-(q.x+q.y)||p.x-q.x);
+  for(const it of keys){if(it.html){g+=`<g style="pointer-events:none">${it.html}</g>`;continue}
+    if(it.th){const [cx,cy]=tc(5.5,5.5),o=own||{};g+=`<g data-th="1"${live&&kSel==='TH'?' class="sel"':''}><title>${esc(thName({lv:o.lv||0}))}</title>${townHall(cx,cy,o,live?'L':'V')}</g>`;continue}
+    const {k,x,y}=it,[cx,cy]=tc(x,y),[ty,tr]=b[k];g+=`<g data-k="${k}"${live&&k===kSel?' class="sel"':''}${kDrag&&kDrag.on&&kDrag.from===k?' style="opacity:.3"':''}><title>${esc(KB[ty].n[tr])}${ty==='miner'?' · '+MRATE[tr]+' Aca a day':''}</title>${sprite(ty,tr,cx,cy)}</g>`}
+  return `<svg class="kmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kingdom map">${g}</g>${live?'<g id="kGhost" opacity=".65" style="pointer-events:none"></g>':''}</svg>`;
 }
 const miniIcon=(ty,tr)=>`<svg class="ki" viewBox="-40 -92 80 112" aria-hidden="true">${dia(0,0,1,0,'#6edb57')}${sprite(ty,tr,0,0)}</svg>`;
 const bankIcon=()=>`<svg class="bki" viewBox="-44 -70 88 96" aria-hidden="true">${dia(0,0,1.1,0,'#6edb57')}${prism(0,0,.8,6,'#c3d0e3')}${prism(0,0,.7,26,'#fff4dc',6)}${roof(0,0,.8,32,14,'#ffc400')}<circle cx="0" cy="-36" r="6" fill="#ffc400" stroke="#b07800"/><text x="0" y="-33" text-anchor="middle" font-size="8" font-weight="700" fill="#6b4500" font-family="Inter,sans-serif">A</text></svg>`;
@@ -799,10 +845,10 @@ function drawHover(){const hi=$('#kHi'),gh=$('#kGhost');if(!hi||!gh)return;hi.in
     if(!bad&&(!pl.move||kd.b[pl.move])){const [ty,tr]=pl.move?kd.b[pl.move]:[pl.type,0];gh.innerHTML=sprite(ty,tr,cx,cy)}}
   else if(!RES.includes(k))hi.innerHTML=poly('#fff',.28)}
 function tileAt(e){const svg=$('#kmap svg');if(!svg)return null;const m=svg.getScreenCTM();if(!m)return null;
-  const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()),dx=(pt.x-OX)/(TW/2),dy=(pt.y-OY-TH/2)/(TH/2),x=Math.round((dy+dx)/2),y=Math.round((dy-dx)/2);
-  return x>=0&&y>=0&&x<KN&&y<KN?x+'_'+y:null}
-const kFree=k=>k&&!RES.includes(k)&&!(kd&&kd.b[k]);
-function kNearestFree(){let best=null,bd=1e9;for(let y=0;y<KN;y++)for(let x=0;x<KN;x++){const k=x+'_'+y;if(!kFree(k))continue;const d=(x-5.5)**2+(y-5.5)**2;if(d<bd){bd=d;best=k}}return best}
+  const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()),dx=(pt.x-OX)/(TW/2),dy=(pt.y-OY-TH/2)/(TH/2)+2*GMIN,x=Math.round((dy+dx)/2),y=Math.round((dy-dx)/2);
+  return inLand(x,y)?x+'_'+y:null}
+const kFree=k=>{if(!k)return false;const [x,y]=k.split('_').map(Number);return inLand(x,y)&&!RES.includes(k)&&!(kd&&kd.b[k])};
+function kNearestFree(){let best=null,bd=1e9;for(let y=LMIN;y<=LMAX;y++)for(let x=LMIN;x<=LMAX;x++){const k=x+'_'+y;if(!kFree(k))continue;const d=(x-5.5)**2+(y-5.5)**2;if(d<bd){bd=d;best=k}}return best}
 async function kFixReserved(){if(kFixing||!kd||!window.SScloud)return;const k=RES.find(r=>kd.b&&kd.b[r]);if(!k)return;const to=kNearestFree();if(!to)return;
   const [ty,tr]=kd.b[k];kFixing=true;try{await SScloud.move(k,to);banner('Your '+KB[ty].n[tr]+' was moved to make room for the Town Hall.')}catch(e){}kFixing=false}
 /* main-page cards: kingdom preview + bank */
@@ -813,7 +859,7 @@ function renderKHome(){const el=$('#kgHome'),ac=$('#aca');if(!el)return;
   const n=Object.keys(kd.b||{}).length,r=kReady();ac.innerHTML=coin()+' '+(+kd.aca||0)+' Aca';
   el.innerHTML=`<div class="khome"><button class="kprev" id="kOpenBtn" type="button" aria-label="Open your kingdom">${mapSvg(kd.b,false,myOwner())}<span class="kgo">Open kingdom</span></button>
     <div class="bankc">${bankIcon()}<div><h3>Bank</h3><p class="sub">Exchange study stars for Aca coins. 1★ = 10 Aca.</p>
-      <p class="bk2"><b>${r}★</b> ready to exchange · <b>${+kd.aca||0}</b> Aca saved</p><button class="big" id="bankOpen" type="button">Open bank</button></div></div></div>
+      <p class="bk2"><b>${r}★</b> ready to exchange · <b>${+kd.aca||0}</b> Aca saved</p><button class="big" id="bankOpen" type="button">Open bank</button></div></div></div>${minerCard()}
     <p class="kmeta2">${n} building${n===1?'':'s'} · ${esc(levelOf(myStars()).name)}</p>`;
 }
 /* full-screen kingdom editor */
@@ -823,43 +869,51 @@ function renderKFS(){if(!kOpen)return;const fs=$('#kfs');if(!kd||!me){closeKingd
   $('#kview').innerHTML=`<div id="kmap" class="${kPlace?'placing':''}" style="width:${kZoom*100}%">${mapSvg(kd.b,true,myOwner())}</div>`;
   let side='';const r=kReady();
   if(r)side+=`<button class="kcard tre" id="kBank2" type="button"><span><small class="sub">Bank</small><b>${r}★ ready → ${r*10} Aca</b></span><span class="sub">Open bank ›</span></button>`;
+  side+=minerCard();
   if(kPlace){const nm=kPlace.move?KB[kd.b[kPlace.move][0]].n[kd.b[kPlace.move][1]]:KB[kPlace.type].n[0];
     side+=`<div class="kcard"><b>${kPlace.move?'Moving':'Placing'} ${esc(nm)}</b><span class="sub">Click a free tile on the map.${kPlace.move?'':' Cost: '+KB[kPlace.type].c[0]+' Aca each.'}</span><button id="kCancel" type="button">${kPlace.move?'Cancel move':'Done placing'}</button></div>`}
   else if(kSel==='TH'){const o=myOwner();
     side+=`<div class="kcard"><b>${esc(thName(o))}</b><span class="sub">The heart of your kingdom. Its flag shows your profile picture (change it by tapping your name at the top). It becomes a Stone Town Hall at Level 5 and a Golden Town Hall at Level 8.</span><button id="kDesel" type="button">Close</button></div>`}
   else if(kSel&&kd.b[kSel]){const [ty,tr]=kd.b[kSel],B=KB[ty],nx=tr+1;
-    let up='';if(nx<3){const lk=st<B.s[nx],poor=aca<B.c[nx];
+    let up='';if(nx<B.n.length){const lk=st<B.s[nx],poor=aca<B.c[nx];
       up=lk?`<button disabled>Upgrade to ${esc(B.n[nx])} · needs ${B.s[nx]}★</button>`:poor?`<button disabled>Upgrade to ${esc(B.n[nx])} · ${B.c[nx]} Aca (need ${B.c[nx]-aca} more)</button>`:`<button class="big" id="kUp" type="button">Upgrade to ${esc(B.n[nx])} · ${B.c[nx]} Aca</button>`}
     else up='<span class="sub">Fully upgraded.</span>';
-    side+=`<div class="kcard sel">${miniIcon(ty,tr)}<div><b>${esc(B.n[tr])}</b><small class="sub">Level ${tr+1} of 3</small></div>${up}<div class="row"><button id="kMove" type="button">Move</button><button id="kDel" type="button">Demolish</button><button id="kDesel" type="button">Close</button></div></div>`}
+    side+=`<div class="kcard sel">${miniIcon(ty,tr)}<div><b>${esc(B.n[tr])}</b><small class="sub">Level ${tr+1} of ${B.n.length}${ty==='miner'?' · mines '+MRATE[tr]+' Aca a day'+(nx<B.n.length?' (next: '+MRATE[nx]+')':''):''}</small></div>${up}<div class="row"><button id="kMove" type="button">Move</button><button id="kDel" type="button">Demolish</button><button id="kDesel" type="button">Close</button></div></div>`}
   side+=`<h3 class="kh">Build</h3><div class="kshop">${KORDER.map(ty=>{const B=KB[ty],lk=st<B.s[0],poor=aca<B.c[0];
-    return `<button class="kitem${lk?' lk':''}${kPlace&&kPlace.type===ty?' on':''}" data-buy="${ty}" ${lk||poor?'disabled':''} type="button">${miniIcon(ty,0)}<span><b>${esc(B.n[0])}</b><small>${lk?'Needs '+B.s[0]+'★':B.c[0]+' Aca'+(poor?' · need '+(B.c[0]-aca)+' more':'')}</small></span></button>`}).join('')}</div>
+    const full=ty==='miner'&&(+kd.mc||0)>=3;
+    return `<button class="kitem${lk?' lk':''}${kPlace&&kPlace.type===ty?' on':''}" data-buy="${ty}" ${lk||poor||full?'disabled':''} type="button">${miniIcon(ty,0)}<span><b>${esc(B.n[0])}</b><small>${full?'3 of 3 built':lk?'Needs '+B.s[0]+'★':B.c[0]+' Aca'+(ty==='miner'?' · +5/day':'')+(poor?' · need '+(B.c[0]-aca)+' more':'')}</small></span></button>`}).join('')}</div>
     <p class="sub kfoot">${nb} building${nb===1?'':'s'} · ${esc(levelOf(st).name)} · Esc to cancel</p>`;
   $('#kpanel').innerHTML=side;drawHover();
 }
+function minerCard(){const m=minerInfo();if(!m||!m.mc)return '';
+  return `<div class="kcard mine"><div><small class="sub">Aca miners · ${m.mc} of 3 · ${m.mr} Aca a day</small><b>${m.amt?m.amt+' Aca ready':'Next Aca in '+hmLeft(m.next)}</b></div>${m.amt?'<button class="big" data-collect type="button">Collect</button>':''}</div>`}
+async function collect(){const m=minerInfo();if(!m||!m.days)return;await kDo(()=>SScloud.claim(m.days),`Collected ${m.amt} Aca from your miners!`);tone([988,1319],.12)}
 function renderKingdom(){renderKHome();renderKFS();if(!$('#bankM').hidden)renderBank()}
 function kCenter(){const v=$('#kview');requestAnimationFrame(()=>{v.scrollLeft=(v.scrollWidth-v.clientWidth)/2;v.scrollTop=(v.scrollHeight-v.clientHeight)/2})}
 function openKingdom(){if(!kd)return;kOpen=true;$('#kfs').hidden=false;document.body.style.overflow='hidden';renderKFS();kCenter()}
 function closeKingdom(){kOpen=false;kPlace=null;kSel=null;$('#kfs').hidden=true;document.body.style.overflow='';try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}renderKHome()}
 /* bank */
-function renderBank(){const r=kReady(),aca=kd?+kd.aca||0:0;bankN=Math.max(r?1:0,Math.min(bankN,r));
-  $('#bankBody').innerHTML=`<div class="bkstats"><div><small>Stars earned</small><b>${myStars()}★</b></div><div><small>Already exchanged</small><b>${kd?+kd.conv||0:0}★</b></div><div><small>Ready to exchange</small><b>${r}★</b></div><div><small>Your Aca</small><b>${aca}</b></div></div>
+function renderBank(){const c=bankCalc(),r=c.ready,aca=kd?+kd.aca||0:0,exp=nextExpiry(c),lost=Math.max(0,c.ex-c.conv);bankN=Math.max(r?1:0,Math.min(bankN,r));
+  $('#bankBody').innerHTML=`<div class="bkstats"><div><small>Stars (last 100 days)</small><b>${myStars()}★</b></div><div><small>Ready to exchange</small><b>${r}★</b></div><div><small>Exchanged so far</small><b>${c.conv}★</b></div><div><small>Your Aca</small><b>${aca}</b></div></div>
+    ${exp?`<p class="bkwarn">Your oldest unexchanged stars expire on <b>${new Date(exp).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}</b>.</p>`:''}
+    ${lost?`<p class="sub">${lost}★ expired before being exchanged.</p>`:''}
     ${r?`<div class="bkx"><div class="row"><button id="bkMinus" type="button" aria-label="One star less">−</button><span class="bkn"><b>${bankN}★</b> → <b>${bankN*10} Aca</b></span><button id="bkPlus" type="button" aria-label="One star more">+</button><button id="bkAll" type="button">All (${r}★)</button></div>
       <button class="big" id="bkGo" type="button">Exchange ${bankN}★ for ${bankN*10} Aca</button></div>`
       :'<p class="sub">No stars to exchange right now. Every hour you study earns a new star.</p>'}
-    <p class="sub" style="margin:0">Exchanging doesn’t take stars away: your leaderboard rank and level stay the same.</p>`}
+    <p class="sub" style="margin:0">Stars must be exchanged within 100 days of earning them, or they expire. Your level counts stars from the last 100 days, whether you exchange them or not.</p>`}
 function openBank(){bankN=kReady();renderBank();openM('#bankM')}
 $('#bankM').addEventListener('click',async e=>{const r=kReady();
   if(e.target.closest('#bkMinus')){bankN=Math.max(1,bankN-1);renderBank()}
   else if(e.target.closest('#bkPlus')){bankN=Math.min(r,bankN+1);renderBank()}
   else if(e.target.closest('#bkAll')){bankN=r;renderBank()}
   else if(e.target.closest('#bkGo')){const n=bankN;if(n<1||n>r)return;e.target.closest('#bkGo').disabled=true;
-    await kDo(()=>SScloud.convert(n),`Exchanged ${n}★ for ${n*10} Aca!`);tone([1047,1319,1568],.1);renderBank()}});
+    await kDo(()=>SScloud.convert(bankCalc().base,n),`Exchanged ${n}★ for ${n*10} Aca!`);tone([1047,1319,1568],.1);renderBank()}});
 async function kDo(fn,okMsg){if(kBusy)return;kBusy=true;try{await fn();if(okMsg)banner(okMsg)}catch(e){note('That didn’t work ('+(e.code||e.message)+').')}kBusy=false}
 $('#kgHome').addEventListener('click',e=>{
   if(e.target.closest('#kSign')){setMode(false);openM('#auth');return}
   if(e.target.closest('#kOpenBtn'))openKingdom();
-  if(e.target.closest('#bankOpen'))openBank()});
+  if(e.target.closest('#bankOpen'))openBank();
+  if(e.target.closest('[data-collect]'))collect()});
 $('#kfs').addEventListener('pointerdown',e=>{if(kPlace||e.button>0)return;const g=e.target.closest('#kmap .kb [data-k]');if(!g)return;
   kDrag={from:g.dataset.k,sx:e.clientX,sy:e.clientY,id:e.pointerId,on:false}});
 $('#kfs').addEventListener('pointermove',e=>{
@@ -876,16 +930,17 @@ $('#kfs').addEventListener('pointerleave',()=>{kHover=null;drawHover()});
 $('#kfs').addEventListener('click',async e=>{
   if(e.target.closest('#kBack')){closeKingdom();return}
   if(e.target.closest('#kBankBtn')||e.target.closest('#kBank2')){openBank();return}
-  if(e.target.closest('#kZoomIn')||e.target.closest('#kZoomOut')){kZoom=Math.min(3,Math.max(1,kZoom+(e.target.closest('#kZoomIn')?.5:-.5)));LS.set('ss-kz',kZoom);renderKFS();kCenter();return}
+  if(e.target.closest('#kZoomIn')||e.target.closest('#kZoomOut')){kZoom=Math.min(5,Math.max(1,kZoom+(e.target.closest('#kZoomIn')?.5:-.5)));LS.set('ss-kz2',kZoom);renderKFS();kCenter();return}
   if(e.target.closest('#kFull')){try{if(document.fullscreenElement)await document.exitFullscreen();else await $('#kfs').requestFullscreen()}catch(err){note('Full screen isn’t available here.')}return}
   const buy=e.target.closest('[data-buy]');if(buy){kPlace={type:buy.dataset.buy};kSel=null;renderKFS();return}
   if(e.target.closest('#kCancel')){kPlace=null;renderKFS();return}
   if(e.target.closest('#kDesel')){kSel=null;renderKFS();return}
-  if(e.target.closest('#kUp')){const [ty,tr]=kd.b[kSel];await kDo(()=>SScloud.upgrade(kSel,KB[ty].c[tr+1]),'Upgraded to '+KB[ty].n[tr+1]+'!');return}
+  if(e.target.closest('#kUp')){const [ty,tr]=kd.b[kSel],k0=kSel;await kDo(async()=>{if(ty==='miner')await minerPrep();await SScloud.upgrade(k0,KB[ty].c[tr+1])},'Upgraded to '+KB[ty].n[tr+1]+'!');return}
+  if(e.target.closest('[data-collect]')){await collect();return}
   if(e.target.closest('#kMove')){kPlace={move:kSel};renderKFS();return}
   const del=e.target.closest('#kDel');
   if(del){if(!del.classList.contains('sure')){del.classList.add('sure');del.textContent='Demolish? No refund';setTimeout(()=>{if(del.isConnected){del.classList.remove('sure');del.textContent='Demolish'}},3000);return}
-    const k=kSel;kSel=null;await kDo(()=>SScloud.demolish(k));return}
+    const k=kSel;kSel=null;await kDo(async()=>{if(kd.b[k]&&kd.b[k][0]==='miner')await minerPrep();await SScloud.demolish(k)});return}
   if(kNoClick)return;
   if(!e.target.closest('#kmap'))return;
   if(!kPlace&&e.target.closest('#kmap [data-th]')){kSel='TH';renderKFS();return}
@@ -893,7 +948,8 @@ $('#kfs').addEventListener('click',async e=>{
   if(kPlace){if(!kFree(k)){if(RES.includes(k))banner('The Town Hall stands there.',true);return}
     if(kPlace.move){const a=kPlace.move;kPlace=null;kSel=k;await kDo(()=>SScloud.move(a,k));return}
     const ty=kPlace.type,c=KB[ty].c[0];if((+kd.aca||0)<c){kPlace=null;renderKFS();return}
-    const left=(+kd.aca||0)-c;await kDo(()=>SScloud.build(k,ty,c),KB[ty].n[0]+' built!');
+    const left=(+kd.aca||0)-c;await kDo(async()=>{if(ty==='miner')await minerPrep();await SScloud.build(k,ty,c)},KB[ty].n[0]+' built!');
+    if(ty==='miner'&&(+kd.mc||0)>=3)kPlace=null;
     if(kPlace&&left<c)kPlace=null;renderKFS();return}
   kSel=kd.b[k]?k:null;renderKFS();
 });
@@ -903,7 +959,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!kOpen||!$('#bankM'
 /* visiting another kingdom (view only) */
 async function visit(uid){const r=lbData&&lbData.find(x=>x.id===uid);if(!r||!window.SScloud)return;
   $('#visH').textContent=r.name+'’s kingdom';$('#visMap').innerHTML='<p class="sub">Loading…</p>';openM('#visit');
-  try{const k=await SScloud.visit(uid),n=Object.keys(k.b||{}).length,lv=levelOf(Math.floor(((+r.imp||0)+(+r.min||0))/60));
+  try{const k=await SScloud.visit(uid),n=Object.keys(k.b||{}).length,lv=levelOf(lvStars(r));
     $('#visMap').innerHTML=mapSvg(k.b,false,{photo:r.photo||'',name:r.name,lv:lv.i})+`<p class="kmeta">${n} building${n===1?'':'s'} · ${esc(lv.name)}</p>`}
   catch(e){$('#visMap').innerHTML='<p class="sub">Couldn’t open this kingdom ('+esc(e.code||e.message)+').</p>'}}
 $('#lb').addEventListener('click',e=>{const li=e.target.closest('[data-visit]');if(li)visit(li.dataset.visit)});
@@ -913,7 +969,7 @@ const RX=[['like','👍','Like'],['love','❤️','Love'],['haha','😂','Haha']
 let socUnsub=null,socPosts=null,socN=15,socImg='',socBusy=false;
 const socOpen=new Set(),socMore=new Set(),socCm={},socCmUnsub={},socDraft={};
 function who(uid){const r=lbData&&lbData.find(x=>x.id===uid);
-  return r?{name:r.name,photo:r.photo||'',lv:levelOf(Math.floor(((+r.imp||0)+(+r.min||0))/60)).name,ok:1}:{name:'Former member',photo:'',lv:'',ok:0}}
+  return r?{name:r.name,photo:r.photo||'',lv:levelOf(lvStars(r)).name,ok:1}:{name:'Former member',photo:'',lv:'',ok:0}}
 const tms=t=>t&&t.toMillis?t.toMillis():Date.now();
 function ago(ms){const s=Math.max(0,(Date.now()-ms)/1000);if(s<60)return 'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';
   if(s<604800)return Math.floor(s/86400)+' d ago';return new Date(ms).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
@@ -1011,8 +1067,9 @@ function showView(v){if(!VIEWS.includes(v))v='study';
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;if(location.hash!=='#'+b.dataset.v)location.hash=b.dataset.v;else showView(b.dataset.v)});
 window.addEventListener('hashchange',()=>showView(location.hash.slice(1)));
 $('#banner').addEventListener('click',()=>$('#banner').classList.remove('on'));
-if(LS.get('ss-kz',null)===null&&innerWidth<600)kZoom=2;
+if(LS.get('ss-kz2',null)===null)kZoom=innerWidth<600?3.5:1.5;else kZoom=LS.get('ss-kz2',1.5);
 showView(location.hash.slice(1)||LS.get('ss-view','study'));
+setInterval(()=>{if(kd)renderKingdom()},60000);
 nUI();tick();renderAll();
 }
 </script>

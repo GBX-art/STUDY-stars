@@ -22,6 +22,7 @@ let db;
 try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
 catch (e) { db = F.getFirestore(app); }
 
+const MRATE = [5, 10, 20, 35, 50], DAY = 86400000;
 let unsubs = [], pendingName = '', myBoard = null, bref = null, kref = null, myK = null, kMade = false;
 
 // Shape a session/red star exactly the way the security rules expect.
@@ -75,11 +76,22 @@ window.SScloud = {
     return b.commit();
   },
   // Kingdom. The security rules check every price, level and conversion.
-  convert: n => F.updateDoc(kref, { aca: myK.aca + n * 10, conv: myK.conv + n }),
-  build: (k, type, price) => F.updateDoc(kref, new F.FieldPath('b', k), [type, 0], 'aca', myK.aca - price, 'op', k),
-  upgrade: (k, price) => F.updateDoc(kref, new F.FieldPath('b', k), [myK.b[k][0], myK.b[k][1] + 1], 'aca', myK.aca - price, 'op', k),
-  move: (a, k) => F.updateDoc(kref, new F.FieldPath('b', a), F.deleteField(), new F.FieldPath('b', k), myK.b[a], 'op', a + '-' + k),
-  demolish: a => F.updateDoc(kref, new F.FieldPath('b', a), F.deleteField(), 'op', 'rm-' + a),
+  // Bank: base = where this exchange starts (after any expired stars), worked out by the app.
+  convert: (base, n) => F.updateDoc(kref, { aca: myK.aca + n * 10, conv: base + n }),
+  build: (k, type, price) => type !== 'miner'
+    ? F.updateDoc(kref, new F.FieldPath('b', k), [type, 0], 'aca', myK.aca - price, 'op', k)
+    : F.updateDoc(kref, new F.FieldPath('b', k), [type, 0], 'aca', myK.aca - price, 'op', k,
+        'mc', (myK.mc || 0) + 1, 'mr', (myK.mr || 0) + MRATE[0], ...(myK.ml ? [] : ['ml', F.serverTimestamp()])),
+  upgrade: (k, price) => myK.b[k][0] !== 'miner'
+    ? F.updateDoc(kref, new F.FieldPath('b', k), [myK.b[k][0], myK.b[k][1] + 1], 'aca', myK.aca - price, 'op', k)
+    : F.updateDoc(kref, new F.FieldPath('b', k), [myK.b[k][0], myK.b[k][1] + 1], 'aca', myK.aca - price, 'op', k,
+        'mr', myK.mr - MRATE[myK.b[k][1]] + MRATE[myK.b[k][1] + 1]),
+  move: (a, k) => F.updateDoc(kref, new F.FieldPath('b', a), F.deleteField(), new F.FieldPath('b', k), myK.b[a], 'op', a + '>' + k),
+  demolish: a => myK.b[a][0] !== 'miner'
+    ? F.updateDoc(kref, new F.FieldPath('b', a), F.deleteField(), 'op', 'rm>' + a)
+    : F.updateDoc(kref, new F.FieldPath('b', a), F.deleteField(), 'op', 'rm>' + a, 'mc', myK.mc - 1, 'mr', myK.mr - MRATE[myK.b[a][1]]),
+  // Collect whole days of mined Aca.
+  claim: days => F.updateDoc(kref, { aca: myK.aca + (myK.mr || 0) * days, ml: F.Timestamp.fromMillis(myK.ml.toMillis() + days * 86400000) }),
   // Delete the account: confirm identity, remove all of the user's data, then the sign-in itself.
   deleteAccount: async pw => {
     const u = auth.currentUser; if (!u) throw new Error('Not signed in');
@@ -131,9 +143,26 @@ async function ensureBoard(uid, prof, docs) {
   if (s.exists()) return;
   const imp = Math.round(docs.filter(x => x.kind !== 'r').reduce((a, x) => a + (+x.min || 0), 0));
   await F.setDoc(bref, { name: prof.name, photo: (prof.photo || '').length <= 60000 ? (prof.photo || '') : '',
-    min: 0, hours: {}, imp, lastEnd: Date.now(), last: '' });
+    min: 0, hours: {}, imp, lastEnd: Date.now(), last: '', days: [], win: 0, impAt: F.serverTimestamp() });
 }
 let pruned = false;
+// Keep the 100-day window up to date: upgrade old entries once, then drop days older than 100 days.
+let tidying = false;
+async function tidyDays() {
+  if (tidying || !myBoard) return;
+  const today = Math.floor(Date.now() / DAY);
+  tidying = true;
+  try {
+    if (!Array.isArray(myBoard.days)) {
+      await F.updateDoc(bref, { days: myBoard.min > 0 ? [{ d: today, m: myBoard.min }] : [], win: myBoard.min || 0, impAt: F.serverTimestamp() });
+    } else if (myBoard.days.length && myBoard.days[0].d <= today - 100) {
+      await F.updateDoc(bref, { days: myBoard.days.slice(1), win: (myBoard.win || 0) - myBoard.days[0].m });
+    }
+    else { tidying = false; return; }
+    tidying = false; setTimeout(tidyDays, 400); return;
+  } catch (e) { SS.note('Couldn’t update your 100-day stars (' + (e.code || e.message) + ').'); }
+  tidying = false;
+}
 function pruneHours() {
   if (pruned || !myBoard || !myBoard.hours) return;
   const cut = Math.floor(Date.now() / 3600000) - 200, keep = {};
@@ -160,10 +189,12 @@ A.onAuthStateChanged(auth, async u => {
           const add = c.start >= myBoard.lastEnd ? c.min : Math.floor((c.end - myBoard.lastEnd) / 60000);
           if (add <= 0) SS.lb('Saved, but this time was already counted on the leaderboard.', 0);
           else {
-            const k = String(Math.floor(c.end / 3600000)), b = F.writeBatch(db);
+            const k = String(Math.floor(c.end / 3600000)), b = F.writeBatch(db), dk = Math.floor(c.end / DAY);
+            const L = Array.isArray(myBoard.days) ? myBoard.days : [], last = L[L.length - 1];
+            const days = last && last.d === dk ? L.slice(0, -1).concat([{ d: dk, m: last.m + add }]) : L.concat([{ d: dk, m: add }]);
             b.set(r, c);
             b.update(bref, new F.FieldPath('hours', k), ((myBoard.hours || {})[k] || 0) + add,
-              'min', (myBoard.min || 0) + add, 'lastEnd', c.end, 'last', c.id);
+              'min', (myBoard.min || 0) + add, 'lastEnd', c.end, 'last', c.id, 'days', days, 'win', (myBoard.win || 0) + add);
             try { await b.commit(); SS.lb(`+${add} min added to the leaderboard.`, 1); return; }
             catch (e) { SS.lb('Saved, but it couldn’t be counted on the leaderboard (' + (e.code || e.message) + '). Please send Claude a screenshot of this.', 0); }
           }
@@ -184,7 +215,7 @@ A.onAuthStateChanged(auth, async u => {
         ensureBoard(u.uid, data, docs).catch(e => { boardChecked = false; SS.lb('Couldn’t join the leaderboard (' + (e.code || e.message) + ').', 0); });
       }
     }, e => SS.note('Sync stopped (' + e.code + '). Reload the app to try again.')));
-    unsubs.push(F.onSnapshot(bref, s => { myBoard = s.exists() ? s.data() : null; pruneHours(); }, () => {}));
+    unsubs.push(F.onSnapshot(bref, s => { myBoard = s.exists() ? s.data() : null; pruneHours(); tidyDays(); }, () => {}));
     unsubs.push(F.onSnapshot(kref, s => {
       if (!s.exists()) {
         if (!kMade) {
