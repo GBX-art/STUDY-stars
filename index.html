@@ -240,7 +240,7 @@ button.sure{border-color:var(--red);color:var(--red)}
 <main class="main">
 <div class="view" data-view="study">
 <section class="band"><div class="wrap">
-  <div class="top"><h1>Study</h1><div class="tabs" id="tabs"><button data-m="timer">Timer</button><button data-m="check">10-min check-in</button></div></div>
+  <div class="top"><h1>Study</h1><div class="tabs" id="tabs"><button data-m="timer">Timer</button><button data-m="check">Check-in</button></div></div>
   <div class="timer">
     <div class="ring" id="ring">
       <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="tr" cx="50" cy="50" r="45"/><circle id="prog" class="pr" cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
@@ -252,7 +252,10 @@ button.sure{border-color:var(--red);color:var(--red)}
         <div class="mins" style="margin-top:10px"><button id="minus" aria-label="5 minutes less">−5</button><input id="mins" type="number" min="1" max="240" inputmode="numeric" value="25"><span>min</span><button id="plus" aria-label="5 minutes more">+5</button></div>
       </div>
       <div id="cctl" hidden>
-        <p class="info">Every 10 minutes you'll be asked if you're still studying. Answer “still studying” and the 10 minutes go into your hours and the countdown starts again. If you don't answer within 10 minutes, the timer stops and that block doesn't count. Need a break? Press Pause and carry on later.</p>
+        <label for="ivMin">Check in every</label>
+        <div class="row" id="ivPre"></div>
+        <div class="mins" style="margin:10px 0 14px"><button id="ivMinus" type="button" aria-label="5 minutes less">−5</button><input id="ivMin" type="number" min="5" max="120" inputmode="numeric" value="10"><span>min</span><button id="ivPlus" type="button" aria-label="5 minutes more">+5</button></div>
+        <p class="info" id="ivInfo"></p>
         <div class="row" style="margin-top:12px"><button id="nbtn" hidden>Turn on notifications</button><span id="nstat" class="sub"></span></div>
       </div>
       <div><label for="label">What are you studying? <span class="sub">(optional)</span></label><input id="label" list="labels" maxlength="60" placeholder="e.g. Chemistry revision"><datalist id="labels"></datalist></div>
@@ -393,10 +396,11 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clock=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+pad(m):pad(m))+':'+pad(x)};
 const fmtM=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?h+' h '+pad(r)+' min':r+' min'};
 const starPath=(cx,cy,r)=>{let p='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;p+=(i?'L':'M')+(cx+rr*Math.cos(a)).toFixed(1)+' '+(cy+rr*Math.sin(a)).toFixed(1)}return p+'Z'};
-const PRE=[15,25,45,60,90],CHECK=600e3,ANSWER=600e3,ICON='icon-192.png';
+const PRE=[15,25,45,60,90],IVPRE=[10,15,20,30,45,60],ANSWER=600e3,ICON='icon-192.png';
+const ivM=()=>Math.min(120,Math.max(5,Math.round(+C.iv||10))),CHECKMS=()=>ivM()*60000;
 let key='ss-stars',items=LS.get(key,[]).filter(s=>s&&s.id&&s.end);
 let T=Object.assign({dur:1500,left:1500,endAt:0,run:false,label:''},LS.get('ss-timer',{}));
-let C=Object.assign({run:false,phase:'idle',endAt:0,askAt:0,paused:false,left:0},LS.get('ss-check',{}));
+let C=Object.assign({run:false,phase:'idle',endAt:0,askAt:0,paused:false,left:0,iv:10},LS.get('ss-check',{}));
 let mode=LS.get('ss-mode','timer'),range=LS.get('ss-range',7);
 let col=null,synced=false,actx=null,swReg=null,lastDay=dkey(new Date()),fxQ=Promise.resolve();
 const hold={g:null,r:null};let flight=null;
@@ -440,8 +444,9 @@ function toggleTimer(){
   saveT();render();
 }
 
-/* ---------- 10-minute check-in ---------- */
-function startCheck(){unlock();Object.assign(C,{run:true,phase:'count',endAt:Date.now()+CHECK,askAt:0,paused:false,left:0});saveC();$('#banner').classList.remove('on');render()}
+/* ---------- check-in (adjustable interval) ---------- */
+function setIv(m){if(C.run)return;C.iv=Math.min(120,Math.max(5,Math.round(+m)||10));saveC();render()}
+function startCheck(){unlock();Object.assign(C,{run:true,phase:'count',endAt:Date.now()+CHECKMS(),askAt:0,paused:false,left:0});saveC();$('#banner').classList.remove('on');render()}
 function pauseCheck(){if(!C.run||C.phase!=='count'||C.paused)return;C.left=Math.max(1000,C.endAt-Date.now());C.paused=true;saveC();render()}
 function resumeCheck(){if(!C.paused)return;unlock();C.endAt=Date.now()+C.left;C.paused=false;C.left=0;saveC();render()}
 function stopCheck(msg){Object.assign(C,{run:false,phase:'idle',endAt:0,askAt:0,paused:false,left:0});saveC();closeNotes('checkin');render();if(msg)banner(msg,true)}
@@ -454,9 +459,9 @@ function ask(){
 function answer(choice,askAt,fromSW){
   if(!C.run||C.phase!=='ask'||(askAt&&+askAt!==C.askAt))return;
   if(choice==='study'){
-    const s={id:'c'+C.askAt,kind:'s',mode:'check',start:C.askAt-CHECK,end:C.askAt,min:10,label:(T.label||'').trim().slice(0,60)};
-    C.phase='count';C.endAt=Date.now()+CHECK;C.askAt=0;saveC();closeNotes('checkin');
-    banner('Nice. 10 minutes added — next check-in at '+hm(new Date(C.endAt))+'.');addSession(s);
+    const iv=ivM(),s={id:'c'+C.askAt,kind:'s',mode:'check',start:C.askAt-iv*60000,end:C.askAt,min:iv,label:(T.label||'').trim().slice(0,60)};
+    C.phase='count';C.endAt=Date.now()+CHECKMS();C.askAt=0;saveC();closeNotes('checkin');
+    banner('Nice. '+iv+' minutes added — next check-in at '+hm(new Date(C.endAt))+'.');addSession(s);
   }else if(choice==='gon'){
     const now=Date.now();closeNotes('checkin');
     if(!fromSW)notify('You will definitely regret this decision',{body:'You will get C- for your exam.',tag:'regret',icon:ICON});
@@ -465,8 +470,8 @@ function answer(choice,askAt,fromSW){
   }
 }
 function expire(){
-  notify('Check-in timer stopped',{body:'No answer within 10 minutes, so the last 10 minutes were not counted.',tag:'checkin',icon:ICON});
-  stopCheck('No answer within 10 minutes — the check-in timer stopped and the last 10 minutes were not counted.');
+  notify('Check-in timer stopped',{body:'No answer within 10 minutes, so the last '+ivM()+' minutes were not counted.',tag:'checkin',icon:ICON});
+  stopCheck('No answer within 10 minutes — the check-in timer stopped and the last '+ivM()+' minutes were not counted.');
 }
 $('#aYes').addEventListener('click',()=>answer('study'));
 $('#aNo').addEventListener('click',()=>answer('gon'));
@@ -515,15 +520,21 @@ function render(){
     if(document.activeElement!==$('#mins'))$('#mins').value=m;
   }else{
     if(C.run&&C.phase==='ask'){l=(C.askAt+ANSWER-now)/1000;frac=l/(ANSWER/1000);st='Waiting for your answer';ask=true}
-    else if(C.run&&C.paused){l=C.left/1000;frac=l/(CHECK/1000);st='Paused — press Resume to carry on'}
-    else if(C.run){l=(C.endAt-now)/1000;frac=l/(CHECK/1000);st='Studying — check-in at '+hm(new Date(C.endAt))}
-    else{l=CHECK/1000;frac=1;st='Ready — asks every 10 minutes'}
+    else if(C.run&&C.paused){l=C.left/1000;frac=l/(CHECKMS()/1000);st='Paused — press Resume to carry on'}
+    else if(C.run){l=(C.endAt-now)/1000;frac=l/(CHECKMS()/1000);st='Studying — check-in at '+hm(new Date(C.endAt))}
+    else{l=CHECKMS()/1000;frac=1;st='Ready — asks every '+ivM()+' minutes'}
+    const iv=ivM();
+    $('#ivPre').innerHTML=IVPRE.map(m=>`<button data-iv="${m}" aria-pressed="${m===iv}" ${C.run?'disabled':''} type="button">${m} min</button>`).join('');
+    for(const id of ['#ivMinus','#ivPlus','#ivMin'])$(id).disabled=C.run;
+    if(document.activeElement!==$('#ivMin'))$('#ivMin').value=iv;
+    $('#ivInfo').textContent=`Every ${iv} minutes you'll be asked if you're still studying. Answer “still studying” and those ${iv} minutes go into your hours, then the countdown starts again. If you don't answer within 10 minutes, the timer stops and that block doesn't count. Need a break? Press Pause and carry on later.${C.run?' Stop the check-in to change the time.':''}`;
     g.textContent=!C.run?'Start check-in':C.phase==='ask'?'Stop':C.paused?'Resume':'Pause';g.className='big'+(C.run&&!C.paused&&C.phase!=='ask'?' pause':C.phase==='ask'?' stop':'');
   }
   $('#time').textContent=clock(l);$('#state').textContent=st;$('#ring').classList.toggle('asking',ask);
   $('#prog').setAttribute('stroke-dashoffset',String(100*(1-Math.max(0,Math.min(1,frac)))));
   const showAsk=C.run&&C.phase==='ask'&&$('#fx').hidden;$('#ask').hidden=!showAsk;
-  if(showAsk)$('#askT').textContent=`Answer within ${clock((C.askAt+ANSWER-now)/1000)}, or the timer stops and these 10 minutes won’t count.`;
+  if(showAsk)$('#askT').textContent=`Answer within ${clock((C.askAt+ANSWER-now)/1000)}, or the timer stops and these ${ivM()} minutes won’t count.`;
+  $('#askh').textContent=ivM()+' minutes done';
   document.title=ask?'Check-in! · Study Stars':(mode==='check'&&C.paused)?'Paused · Study Stars':busy?clock(l)+' · Study Stars':'Study Stars';
 }
 function jarSvg(n,cls){let s='<rect class="rim" x="22" y="12" width="116" height="14" rx="7"/><path class="glass" d="M30 26h100q8 0 8 10v110q0 18-18 18H40q-18 0-18-18V36q0-10 8-10z"/>';
@@ -575,8 +586,12 @@ function renderAll(){renderStats();renderBuckets();draw();renderLog();if(typeof 
 
 /* ---------- events ---------- */
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b||b.disabled)return;mode=b.dataset.m;LS.set('ss-mode',mode);$('#banner').classList.remove('on');render()});
-$('#go').addEventListener('click',()=>{if(mode==='timer')toggleTimer();else if(!C.run)startCheck();else if(C.phase==='ask')stopCheck('Check-in stopped. The unfinished 10 minutes were not counted.');else if(C.paused)resumeCheck();else pauseCheck()});
-$('#reset').addEventListener('click',()=>{if(mode==='check'){if(C.run)stopCheck('Check-in stopped. The unfinished 10 minutes were not counted.');return}T.run=false;T.left=T.dur;T.endAt=0;saveT();render()});
+$('#go').addEventListener('click',()=>{if(mode==='timer')toggleTimer();else if(!C.run)startCheck();else if(C.phase==='ask')stopCheck('Check-in stopped. The unfinished minutes were not counted.');else if(C.paused)resumeCheck();else pauseCheck()});
+$('#ivPre').addEventListener('click',e=>{const b=e.target.closest('[data-iv]');if(b)setIv(+b.dataset.iv)});
+$('#ivMinus').addEventListener('click',()=>setIv(ivM()-5));
+$('#ivPlus').addEventListener('click',()=>setIv(ivM()+5));
+$('#ivMin').addEventListener('change',e=>setIv(+e.target.value));
+$('#reset').addEventListener('click',()=>{if(mode==='check'){if(C.run)stopCheck('Check-in stopped. The unfinished minutes were not counted.');return}T.run=false;T.left=T.dur;T.endAt=0;saveT();render()});
 $('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)setDur(+b.dataset.p)});
 $('#minus').addEventListener('click',()=>setDur(T.dur/60-5));
 $('#plus').addEventListener('click',()=>setDur(T.dur/60+5));
