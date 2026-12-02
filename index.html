@@ -207,6 +207,7 @@ body.onpdf .main{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 #admQ{margin-bottom:8px}
 @media(max-width:600px){.admu li{grid-template-columns:36px minmax(0,1fr)}.admu .row{grid-column:1/-1}}
 .streak{margin:12px 0 0;font-weight:700;color:var(--gold-ink,#b86e00)}
+.rvt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;cursor:pointer}.rvt input{width:20px;height:20px;margin-top:2px;flex:none}.rvt b{display:block}.rvt small{color:var(--soft);font-size:13px}
 .khome{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-top:16px}
 .kprev{position:relative;display:block;width:100%;padding:8px;border:0;border-radius:22px;background:linear-gradient(180deg,light-dark(#8fdcff,#16466b),light-dark(#c9efff,#0f2f4a));cursor:pointer;min-height:0}
 .kprev:hover{filter:brightness(1.04)}.kprev .kmap{width:100%;height:auto;display:block}
@@ -369,6 +370,7 @@ button.sure{border-color:var(--red);color:var(--red)}
   <div class="field"><label for="pName">Display name</label><input id="pName" maxlength="30"></div>
   <p class="small" id="pInfo"></p>
   <p class="small uid">Your user ID: <code id="pUid"></code> <button class="link" id="pUidCopy" type="button">Copy</button></p>
+  <label class="rvt"><input type="checkbox" id="pRv"> <span><b>Practice rivals</b><small>Add study rivals to your leaderboard to compete with. Only you see them, and only while this is on.</small></span></label>
   <button class="big" id="pAdmin" type="button" hidden style="margin-bottom:12px">Open admin panel</button>
   <div class="row"><button class="big" id="pSave" type="button">Save</button><button id="pOut" type="button">Sign out</button></div>
   <p class="err" id="pErr" role="alert"></p>
@@ -702,7 +704,7 @@ $('#authForm').addEventListener('submit',async e=>{e.preventDefault();const em=$
   busy(true);try{if(signup)await SScloud.emailUp(em,pw,nm.slice(0,30));else await SScloud.emailIn(em,pw);$('#pw').value='';closeM('#auth')}catch(err){aErr(err)}busy(false)});
 $('#forgot').addEventListener('click',async()=>{const em=$('#em').value.trim();if(!em){$('#authErr').textContent='Type your email above first, then click “Forgot password?”.';return}
   try{await SScloud.reset(em);$('#authErr').textContent='Password reset email sent — check your inbox (and spam).'}catch(e){aErr(e)}});
-function openProfile(){$('#pUid').textContent=me.uid;$('#pAdmin').hidden=!isAdm;$('#delBox').hidden=true;$('#pDel').hidden=false;$('#delTxt').value='';$('#delPw').value='';$('#delErr').textContent='';$('#delGo').disabled=true;newPhoto=me.photo||'';$('#pName').value=me.name;$('#pPic').innerHTML=avatar(newPhoto,me.name,'avL');$('#pErr').textContent='';
+function openProfile(){$('#pRv').checked=rivalsOn();$('#pUid').textContent=me.uid;$('#pAdmin').hidden=!isAdm;$('#delBox').hidden=true;$('#pDel').hidden=false;$('#delTxt').value='';$('#delPw').value='';$('#delErr').textContent='';$('#delGo').disabled=true;newPhoto=me.photo||'';$('#pName').value=me.name;$('#pPic').innerHTML=avatar(newPhoto,me.name,'avL');$('#pErr').textContent='';
   const g=myStars(),L=levelOf(g);$('#pInfo').textContent=`${me.email?me.email+' · ':''}${g} stars · Level ${L.i+1}: ${L.name}`;openM('#prof')}
 function shrink(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();
   im.onload=()=>{const s=160,c=document.createElement('canvas'),k=Math.min(im.width,im.height);c.width=c.height=s;
@@ -713,6 +715,7 @@ $('#pFile').addEventListener('change',async e=>{const f=e.target.files[0];e.targ
 $('#pRm').addEventListener('click',()=>{newPhoto='';$('#pPic').innerHTML=avatar('',$('#pName').value||me.name,'avL')});
 $('#pSave').addEventListener('click',async()=>{const n=$('#pName').value.trim().slice(0,30);if(!n){$('#pErr').textContent='Your name can’t be empty.';return}
   $('#pSave').disabled=true;try{await SScloud.saveProfile(n,newPhoto);me.name=n;me.photo=newPhoto;renderAcct();closeM('#prof')}catch(e){$('#pErr').textContent='Couldn’t save ('+(e.code||e.message)+').'}$('#pSave').disabled=false});
+$('#pRv').addEventListener('change',e=>setRivals(e.target.checked));
 $('#pUidCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(me.uid);banner('User ID copied.')}catch(e){banner('Select the ID and copy it by hand.',true)}});
 $('#pAdmin').addEventListener('click',()=>{closeM('#prof');openAdmin('users')});
 $('#pDel').addEventListener('click',()=>{$('#pDel').hidden=true;$('#delBox').hidden=false;$('#delPwRow').hidden=!!me.google;$('#delGHint').hidden=!me.google;$('#delTxt').focus()});
@@ -735,7 +738,7 @@ function renderLb(){const el=$('#lb');
   if(!cloudOK){el.innerHTML='<p class="sub" style="margin-top:14px">The leaderboard needs an internet connection.</p>';return}
   if(!me){el.innerHTML='<div class="row" style="margin-top:14px"><span class="sub">Sign in to join the leaderboard and see where you rank.</span><button id="lbSign" type="button">Sign in</button></div>';return}
   if(!lbData){el.innerHTML='<p class="sub" style="margin-top:14px">Loading the leaderboard…</p>';return}
-  const rows=lbData.filter(r=>!banSet.has(r.id)).map(r=>Object.assign({},r,{v:lbVal(r,lbWin)}))
+  const rows=lbData.filter(r=>!banSet.has(r.id)).concat(rivalRows()).map(r=>Object.assign({},r,{v:lbVal(r,lbWin)}))
     .sort((a,b)=>b.v-a.v||String(a.name).localeCompare(String(b.name)));
   let rank=0,prev=null;rows.forEach((r,i)=>{if(r.v!==prev){rank=i+1;prev=r.v}r.rank=rank});
   const top=rows.slice(0,50),mine=rows.find(r=>r.id===me.uid),extra=mine&&!top.includes(mine);
@@ -1020,9 +1023,9 @@ document.addEventListener('fullscreenchange',()=>{const b=$('#kFull');if(b)b.tex
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!kOpen||!$('#bankM').hidden||!$('#visit').hidden)return;
   if(kPlace||kSel){kPlace=null;kSel=null;renderKFS()}else if(!document.fullscreenElement)closeKingdom()});
 /* visiting another kingdom (view only) */
-async function visit(uid){const r=lbData&&lbData.find(x=>x.id===uid);if(!r||!window.SScloud)return;
+async function visit(uid){const r=lbData&&lbData.find(x=>x.id===uid)||rivalRows().find(x=>x.id===uid);if(!r||!window.SScloud)return;
   $('#visH').textContent=r.name+'’s kingdom';$('#visMap').innerHTML='<p class="sub">Loading…</p>';openM('#visit');
-  try{const k=await SScloud.visit(uid),n=Object.keys(k.b||{}).length,lv=levelOf(lvStars(r));
+  try{const k=r.rival?{b:rivalKingdom(r)}:await SScloud.visit(uid),n=Object.keys(k.b||{}).length,lv=levelOf(lvStars(r));
     $('#visMap').innerHTML=mapSvg(k.b,false,{photo:r.photo||'',name:r.name,lv:lv.i})+`<p class="kmeta">${n} building${n===1?'':'s'} · ${esc(lv.name)}</p>`}
   catch(e){$('#visMap').innerHTML='<p class="sub">Couldn’t open this kingdom ('+esc(e.code||e.message)+').</p>'}}
 $('#lb').addEventListener('click',e=>{const li=e.target.closest('[data-visit]');if(li)visit(li.dataset.visit)});
@@ -1132,9 +1135,10 @@ function renderAdmin(){if(!isAdm)return;
   for(const b of $('#admTabs').children)b.setAttribute('aria-pressed',b.dataset.t===admTab);
   const el=$('#admBody');
   if(admTab==='users'){const rows=(lbData||[]).filter(r=>r.id!==me.uid&&(!admQ||String(r.name).toLowerCase().includes(admQ))).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-    el.innerHTML=`<input id="admQ" placeholder="Search players" value="${esc(admQ)}" aria-label="Search players"><p class="sub">${(lbData||[]).length-1} other players. Banned players can still sign in, but can’t save, post or build. “Remove” bans them and deletes all their data.</p>
+    el.innerHTML=`<label class="rvt"><input type="checkbox" id="rvOn" ${rivalsOn()?'checked':''}> <span><b>Practice rivals</b><small>${RIVALS.length} study rivals on your leaderboard. Each account turns them on in its profile.</small></span></label><input id="admQ" placeholder="Search players" value="${esc(admQ)}" aria-label="Search players"><p class="sub">${(lbData||[]).length-1} other players. Banned players can still sign in, but can’t save, post or build. “Remove” bans them and deletes all their data.</p>
     <ul class="admu">${rows.map(r=>{const bn=banSet.has(r.id);return `<li>${avatar(r.photo,r.name,'av')}<span><b>${esc(r.name)}</b><small>${esc(levelOf(lvStars(r)).name)}${bn?' · <em class="tag r">Banned</em>':''}</small></span>
       <span class="row">${bn?`<button data-unban="${esc(r.id)}" type="button">Unban</button>`:`<button data-ban="${esc(r.id)}" type="button">Ban</button>`}<button class="dangerb" data-rm="${esc(r.id)}" type="button">Remove</button></span></li>`}).join('')||'<li class="sub">No players found.</li>'}</ul>`;
+    $('#rvOn').onchange=e=>setRivals(e.target.checked);
     const q=$('#admQ');q.oninput=()=>{admQ=q.value.trim().toLowerCase();const pos=q.selectionStart;renderAdmin();const n=$('#admQ');n.focus();n.setSelectionRange(pos,pos)}}
   else el.innerHTML=`<form id="admForm" class="admf"><div class="field"><label for="nT">Title</label><input id="nT" maxlength="100" required></div>
     <div class="field"><label for="nB">Message</label><textarea id="nB" maxlength="1000" rows="4"></textarea></div>
@@ -1153,9 +1157,41 @@ $('#admBody').addEventListener('click',async e=>{const two=(b,txt,fn)=>{if(!b.cl
   const b3=e.target.closest('[data-rm]');if(b3){two(b3,'Delete all their data?',async()=>{const n=who_(b3.dataset.rm);b3.textContent='Removing…';
     try{await SScloud.removeUser(b3.dataset.rm);banner(n+' was removed.')}catch(err){banner('Couldn’t remove ('+(err.code||err.message)+').',true)}renderAdmin()})}});
 function renderBanBar(){$('#banbar').hidden=!(me&&banSet.has(me.uid))}
+/* ---------- practice rivals (only visible to admin accounts, generated on this device) ---------- */
+const RIVALS=[
+  {id:'rv-kavindu',name:'Kavindu Rathnayake',join:38,avg:150,skip:.15,win:[[21,23.5]]},
+  {id:'rv-tharushi',name:'Tharushi Dilshani',join:55,avg:125,skip:.08,win:[[5.5,7.5],[16,18]]},
+  {id:'rv-sachintha',name:'Sachintha Wijesinghe',join:30,avg:80,skip:.3,win:[[9,15]],wkend:2.2},
+  {id:'rv-nethmi',name:'Nethmi Sewwandi',join:21,avg:95,skip:.1,win:[[18.5,20.5]]},
+  {id:'rv-dinuka',name:'Dinuka Senanayake',join:26,avg:50,skip:.4,win:[[13,22]]},
+  {id:'rv-hiruni',name:'Hiruni Madushani',join:13,avg:145,skip:.1,win:[[7,10],[19,21]]},
+  {id:'rv-ravindu',name:'Ravindu Bandara',join:6,avg:65,skip:.2,win:[[14,17]]}];
+const rvKey=()=>'ss-rivals-'+(me?me.uid:'');
+const rivalsOn=()=>!!me&&LS.get(rvKey(),isAdm);
+function setRivals(v){LS.set(rvKey(),v);for(const id of ['#rvOn','#pRv'])if($(id))$(id).checked=v;renderLb()}
+const rvRand=s=>{let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+  return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296}};
+function rivalRow(b){const now=Date.now(),days={},hours={},hCut=now-8*DAYMS;
+  const add=(st,en)=>{en=Math.min(en,now);if(en<=st)return;
+    if(en>hCut)for(let t=st;t<en;t+=6e4){const k=Math.floor(t/36e5);hours[k]=(hours[k]||0)+Math.min(1,(en-t)/6e4)}
+    const d=Math.floor(en/DAYMS);days[d]=(days[d]||0)+(en-st)/6e4};
+  for(let i=b.join;i>=0;i--){const day=new Date();day.setHours(0,0,0,0);day.setDate(day.getDate()-i);
+    const r=rvRand(b.id+day.toDateString());if(r()<b.skip)continue;
+    const we=day.getDay()===0||day.getDay()===6;let left=Math.round(b.avg*(.45+r()*1.1)*(we&&b.wkend?b.wkend:1));
+    const w=b.win[Math.floor(r()*b.win.length)];let t=day.getTime()+(w[0]+r()*(w[1]-w[0]))*36e5;
+    while(left>=10){const len=Math.min(left,25+Math.floor(r()*65));add(t,t+len*6e4);t+=(len+5+r()*25)*6e4;left-=len}}
+  const ds=Object.keys(days).map(d=>({d:+d,m:Math.round(days[d])}));
+  return {id:b.id,name:b.name,photo:'',rival:1,days:ds,hours,min:ds.reduce((a,x)=>a+x.m,0)}}
+const rivalRows=()=>rivalsOn()?RIVALS.map(rivalRow):[];
+function rivalKingdom(r){const rnd=rvRand(r.id+'k'),st=lvStars(r),b={},n=Math.min(40,3+st),types=Object.keys(KB).filter(k=>k!=='miner');
+  for(let i=0,tries=0;i<n&&tries<500;tries++){const x=LMIN+Math.floor(rnd()*(LMAX-LMIN+1)),y=LMIN+Math.floor(rnd()*(LMAX-LMIN+1)),k=x+'_'+y;
+    if(RES.includes(k)||b[k])continue;const okT=types.filter(t=>KB[t].s[0]<=st);const t=okT[Math.floor(rnd()*okT.length)];
+    let lv=0;while(lv<2&&KB[t].s[lv+1]<=st&&rnd()<.5)lv++;b[k]=[t,lv];i++}
+  return b}
+setInterval(()=>{if(rivalsOn()&&!$('[data-view="ranks"]').hidden)renderLb()},60000);
 window.SS={store,banner,note,
   kingdom(k){kd=k;if(kSel&&kSel!=='TH'&&!(kd.b||{})[kSel])kSel=null;renderKingdom();kFixReserved()},
-  admin(a){isAdm=a;renderNotifs();renderFeed();$('#pAdmin').hidden=!a},
+  admin(a){isAdm=a;renderNotifs();renderFeed();renderLb();$('#pAdmin').hidden=!a},
   bans(ids){banSet=new Set(ids);renderBanBar();renderLb();if(socPosts)renderFeed();if(!$('#adminM').hidden)renderAdmin()},
   notices(list){notices=list;renderBell()},
   board(list){lbData=list;if(!$('#adminM').hidden)renderAdmin();renderLb();renderBuckets();renderKingdom();if(socPosts)renderFeed()},
