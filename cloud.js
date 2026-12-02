@@ -134,6 +134,22 @@ window.SScloud = {
     b.update(F.doc(db, 'posts', pid), new F.FieldPath('cm', cid), F.deleteField(), 'lc', cid);
     await b.commit();
   },
+  // ---------- Admin ----------
+  ban: (uid, reason) => F.setDoc(F.doc(db, 'bans', uid), { by: auth.currentUser.uid, at: F.serverTimestamp(), reason: String(reason || '').slice(0, 200) }),
+  unban: uid => F.deleteDoc(F.doc(db, 'bans', uid)),
+  // Remove a user: ban them, then delete their posts, leaderboard entry, sessions, kingdom and profile.
+  removeUser: async uid => {
+    try { await window.SScloud.ban(uid, 'Removed by admin'); } catch (e) { /* already banned */ }
+    const ps = await F.getDocs(F.query(F.collection(db, 'posts'), F.where('uid', '==', uid)));
+    for (const d of ps.docs) await window.SScloud.deletePost(d.id);
+    await F.deleteDoc(F.doc(db, 'board', uid));
+    const ss = await F.getDocs(F.collection(db, 'users', uid, 'sessions'));
+    for (let i = 0; i < ss.docs.length; i += 400) { const b = F.writeBatch(db); ss.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
+    await F.deleteDoc(F.doc(db, 'kingdom', uid));
+    await F.deleteDoc(F.doc(db, 'users', uid));
+  },
+  postNotice: (title, body, link) => F.addDoc(F.collection(db, 'notices'), { title, body, link, at: F.serverTimestamp(), by: auth.currentUser.uid }),
+  delNotice: id => F.deleteDoc(F.doc(db, 'notices', id)),
   visit: async uid => { const s = await F.getDoc(F.doc(db, 'kingdom', uid)); return s.exists() ? s.data() : { aca: 0, conv: 0, b: {} }; }
 };
 
@@ -250,6 +266,10 @@ A.onAuthStateChanged(auth, async u => {
       }
       myK = s.data(); SS.kingdom(myK);
     }, e => SS.note('Your kingdom couldn’t load (' + e.code + ').')));
+    F.getDoc(F.doc(db, 'admins', u.uid)).then(s => SS.admin(s.exists())).catch(() => SS.admin(false));
+    unsubs.push(F.onSnapshot(F.collection(db, 'bans'), s => SS.bans(s.docs.map(d => d.id)), () => {}));
+    unsubs.push(F.onSnapshot(F.query(F.collection(db, 'notices'), F.orderBy('at', 'desc'), F.limit(30)),
+      s => SS.notices(s.docs.map(d => Object.assign({ id: d.id }, d.data({ serverTimestamps: 'estimate' })))), () => {}));
     unsubs.push(F.onSnapshot(F.query(F.collection(db, 'board'), F.limit(500)),
       s => SS.board(s.docs.map(d => Object.assign({ id: d.id }, d.data()))),
       e => SS.note('Leaderboard couldn’t load (' + e.code + ').')));

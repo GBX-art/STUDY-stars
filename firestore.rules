@@ -1,0 +1,357 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    // Admins are listed in the 'admins' collection (added by hand in the Firebase console).
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    // Signed in and not banned: needed for anything that adds or changes data.
+    function ok() {
+      return request.auth != null && !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
+    }
+    function nowMs() {
+      return request.time.toMillis();
+    }
+    function today() {
+      return int(request.time.toMillis() / 86400000);
+    }
+
+    function validProfile(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 30
+        && d.photo is string && d.photo.size() <= 150000;
+    }
+    function boardProfile(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 30
+        && d.photo is string && d.photo.size() <= 60000;
+    }
+
+    // A finished session ('s') or a red star ('r').
+    function validSession(sid, d) {
+      return d.id == sid
+        && d.label is string && d.label.size() <= 60
+        && d.src in ['online', 'import']
+        && d.end is int && d.end <= nowMs() + 120000
+        && (d.src == 'import' || d.end >= nowMs() - 86400000)
+        && (
+          (d.kind == 'r' && d.keys().hasOnly(['id', 'kind', 'end', 'label', 'src']))
+          ||
+          (d.kind == 's' && d.keys().hasOnly(['id', 'kind', 'mode', 'start', 'end', 'min', 'label', 'src'])
+            && d.mode in ['timer', 'check']
+            && d.min is int && d.min >= 1 && d.min <= 240
+            && d.start is int && d.end - d.start == d.min * 60000)
+        );
+    }
+
+    // Leaderboard: a board entry can only grow by a brand-new online session written in the
+    // same batch. Time already counted is never counted twice (overlaps count only the new part).
+    function addsSession(uid) {
+      let d = request.resource.data;
+      let o = resource.data;
+      let p = /databases/$(database)/documents/users/$(uid)/sessions/$(d.last);
+      let s = getAfter(p).data;
+      let k = string(int(s.end / 3600000));
+      let add = s.start >= o.lastEnd ? s.min : int((s.end - o.lastEnd) / 60000);
+      let dk = int(s.end / 86400000);
+      return d.diff(o).affectedKeys().hasOnly(['min', 'hours', 'lastEnd', 'last', 'days', 'win', 'cur'])
+        && d.win == o.win + add
+        && ((('cur' in o) && o.cur.d == dk && d.cur == {'d': dk, 'm': o.cur.m + add} && d.days == o.days)
+          || ((!('cur' in o) || o.cur.d < dk) && d.cur == {'d': dk, 'm': add}
+            && d.days == ((('cur' in o) && o.cur.m > 0) ? o.days.concat([o.cur]) : o.days)))
+        && d.last is string && existsAfter(p)
+        && s.kind == 's' && s.src == 'online'
+        && s.end > o.lastEnd && add > 0
+        && d.lastEnd == s.end
+        && d.min == o.min + add
+        && d.hours.diff(o.hours).affectedKeys().hasOnly([k])
+        && d.hours[k] == o.hours.get(k, 0) + add;
+    }
+    // 100-day window: 'cur' holds the latest day's minutes, 'days' the earlier days (oldest first),
+    // and 'win' their total. Days older than 100 days are removed one at a time, taking their minutes out of 'win'.
+    function prunesDays() {
+      let d = request.resource.data;
+      let o = resource.data;
+      return d.diff(o).affectedKeys().hasOnly(['days', 'win'])
+        && o.days.size() > 0 && o.days[0].d <= today() - 100
+        && d.days == o.days.removeAll([o.days[0]])
+        && d.win == o.win - o.days[0].m;
+    }
+    function prunesCur() {
+      let d = request.resource.data;
+      let o = resource.data;
+      return d.diff(o).affectedKeys().hasOnly(['cur', 'win'])
+        && ('cur' in o) && o.cur.m > 0 && o.cur.d <= today() - 100
+        && d.cur == {'d': o.cur.d, 'm': 0}
+        && d.win == o.win - o.cur.m;
+    }
+    // One-time upgrade of a leaderboard entry made before the 100-day window existed.
+    function migratesBoard() {
+      let d = request.resource.data;
+      let o = resource.data;
+      return !('days' in o) && d.diff(o).affectedKeys().hasOnly(['days', 'win', 'impAt', 'cur'])
+        && d.win == o.min && d.impAt == request.time
+        && d.days == [] && d.cur == {'d': today(), 'm': o.min};
+    }
+    // Removing old hour buckets can only lower your own score.
+    function prunesHours() {
+      let d = request.resource.data;
+      let o = resource.data;
+      return d.diff(o).affectedKeys().hasOnly(['hours'])
+        && d.hours.diff(o.hours).addedKeys().size() == 0
+        && d.hours.diff(o.hours).changedKeys().size() == 0;
+    }
+
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && ok()
+        && request.resource.data.keys().hasOnly(['name', 'photo', 'created', 'imported'])
+        && validProfile(request.resource.data)
+        && request.resource.data.created == request.time
+        && request.resource.data.imported is int;
+      allow update: if isOwner(uid) && ok()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo'])
+        && validProfile(request.resource.data);
+      allow delete: if isOwner(uid) || isAdmin();  // "Delete my account"
+
+      match /sessions/{sid} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid) && ok() && validSession(sid, request.resource.data);
+        allow update: if false;
+        // Sessions counted on the leaderboard can't be deleted (red stars and imports can),
+        // except while deleting the whole account, after the leaderboard entry is gone.
+        allow delete: if isAdmin() || isOwner(uid) && (resource.data.src != 'online' || resource.data.kind == 'r'
+          || !exists(/databases/$(database)/documents/board/$(uid)));
+      }
+    }
+
+    match /board/{uid} {
+      allow read: if request.auth != null;
+      allow create: if isOwner(uid) && ok()
+        && request.resource.data.keys().hasOnly(['name', 'photo', 'min', 'hours', 'imp', 'lastEnd', 'last', 'days', 'win', 'impAt', 'cur'])
+        && request.resource.data.days == [] && request.resource.data.win == 0
+        && request.resource.data.cur == {'d': 0, 'm': 0}
+        && request.resource.data.impAt == request.time
+        && boardProfile(request.resource.data)
+        && request.resource.data.min == 0
+        && request.resource.data.hours is map && request.resource.data.hours.size() == 0
+        && request.resource.data.imp is int && request.resource.data.imp >= 0
+        && request.resource.data.lastEnd is int
+        && request.resource.data.lastEnd >= nowMs() - 600000
+        && request.resource.data.lastEnd <= nowMs() + 120000
+        && request.resource.data.last == '';
+      allow update: if isOwner(uid) && ok() && boardProfile(request.resource.data) && (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo'])
+        || addsSession(uid)
+        || prunesHours()
+        || prunesDays()
+        || prunesCur()
+        || migratesBoard()
+      );
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // ---------- Kingdom ----------
+    // Buildings: type -> list of upgrade levels [price in Aca, stars needed]. Must match KB in index.html.
+    function kcat() {
+      return {
+        'fence': [[5, 0], [15, 5], [40, 30]],
+        'tree': [[5, 0], [15, 5], [40, 30]],
+        'well': [[15, 0], [45, 15], [120, 60]],
+        'house': [[20, 0], [60, 15], [150, 60]],
+        'farm': [[25, 0], [70, 15], [160, 60]],
+        'tower': [[40, 5], [100, 30], [250, 100]],
+        'library': [[80, 15], [200, 60], [500, 175]],
+        'statue': [[100, 30], [300, 100], [1000, 600]],
+        'castle': [[300, 60], [700, 175], [1500, 400]],
+        'miner': [[50, 0], [50, 30], [100, 100], [200, 275], [300, 600]]
+      };
+    }
+    // Aca per day for each miner level. Must match MRATE in index.html.
+    function mrate() {
+      return [5, 10, 20, 35, 50];
+    }
+    // Land tiles run from -4 to 15 each way; the 4 centre tiles are the Town Hall.
+    function tileOk(k) {
+      return k is string && k.matches('(-[1-4]|[0-9]|1[0-5])_(-[1-4]|[0-9]|1[0-5])')
+        && !(k in ['5_5', '5_6', '6_5', '6_6']);
+    }
+    function bd(uid) {
+      return get(/databases/$(database)/documents/board/$(uid)).data;
+    }
+    // Stars brought in from before joining count for 100 days after joining.
+    function impOk(b) {
+      return request.time < b.impAt + duration.value(100, 'd');
+    }
+    // The 100-day window must be up to date (old days removed) before it is used.
+    function fresh(b) {
+      return ('days' in b) && (b.days.size() == 0 || b.days[0].d > today() - 100)
+        && (!('cur' in b) || b.cur.m == 0 || b.cur.d > today() - 100);
+    }
+    // Your level's stars: only stars earned in the last 100 days.
+    function kStars(uid) {
+      let b = bd(uid);
+      return int((b.win + (impOk(b) ? b.imp : 0)) / 60);
+    }
+    // Bank: 1 star = 10 Aca. Stars not exchanged within 100 days of earning them expire:
+    // exchanges always start after the expired ones ('base').
+    function converts(uid, d, o) {
+      let b = bd(uid);
+      let total = b.imp + b.min;
+      let ex = int((total - b.win - (impOk(b) ? b.imp : 0)) / 60);
+      let base = o.conv > ex ? o.conv : ex;
+      return fresh(b) && d.diff(o).affectedKeys().hasOnly(['aca', 'conv'])
+        && d.conv is int && d.conv > base && d.conv <= int(total / 60)
+        && d.aca == o.aca + (d.conv - base) * 10;
+    }
+    // Miner rate can only change when the miners were collected less than a day ago.
+    function minerClock(d, o) {
+      return ('ml' in o) ? (d.ml == o.ml && o.ml.toMillis() + 86400000 > request.time.toMillis()) : d.ml == request.time;
+    }
+    function builds(uid, d, o) {
+      return tileOk(d.op) && !(d.op in o.b) && (d.op in d.b)
+        && d.b.diff(o.b).affectedKeys().hasOnly([d.op])
+        && d.b[d.op] is list && d.b[d.op].size() == 2
+        && d.b[d.op][0] in kcat() && d.b[d.op][1] == 0
+        && fresh(bd(uid)) && kStars(uid) >= kcat()[d.b[d.op][0]][0][1]
+        && d.aca == o.aca - kcat()[d.b[d.op][0]][0][0] && d.aca >= 0
+        && (d.b[d.op][0] != 'miner'
+          ? d.diff(o).affectedKeys().hasOnly(['aca', 'b', 'op'])
+          : (d.diff(o).affectedKeys().hasOnly(['aca', 'b', 'op', 'mc', 'mr', 'ml'])
+            && o.get('mc', 0) < 3 && d.mc == o.get('mc', 0) + 1
+            && d.mr == o.get('mr', 0) + mrate()[0] && minerClock(d, o)));
+    }
+    function upgrades(uid, d, o) {
+      return tileOk(d.op) && (d.op in o.b) && (d.op in d.b)
+        && d.b.diff(o.b).affectedKeys().hasOnly([d.op])
+        && d.b[d.op] is list && d.b[d.op].size() == 2
+        && d.b[d.op][0] == o.b[d.op][0] && d.b[d.op][1] == o.b[d.op][1] + 1
+        && d.b[d.op][1] < kcat()[d.b[d.op][0]].size()
+        && fresh(bd(uid)) && kStars(uid) >= kcat()[d.b[d.op][0]][d.b[d.op][1]][1]
+        && d.aca == o.aca - kcat()[d.b[d.op][0]][d.b[d.op][1]][0] && d.aca >= 0
+        && (d.b[d.op][0] != 'miner'
+          ? d.diff(o).affectedKeys().hasOnly(['aca', 'b', 'op'])
+          : (d.diff(o).affectedKeys().hasOnly(['aca', 'b', 'op', 'mr'])
+            && d.mr == o.mr - mrate()[o.b[d.op][1]] + mrate()[d.b[d.op][1]]
+            && o.ml.toMillis() + 86400000 > request.time.toMillis()));
+    }
+    // Collect mined Aca: whole days only, at the miners' current daily rate.
+    function claims(d, o) {
+      return d.diff(o).affectedKeys().hasOnly(['aca', 'ml'])
+        && ('ml' in o) && d.ml is timestamp && d.ml > o.ml && d.ml <= request.time
+        && (d.ml.toMillis() - o.ml.toMillis()) % 86400000 == 0
+        && d.aca == o.aca + o.get('mr', 0) * int((d.ml.toMillis() - o.ml.toMillis()) / 86400000);
+    }
+    function moves(d, o) {
+      return d.diff(o).affectedKeys().hasOnly(['b', 'op'])
+        && d.op is string && d.op.matches('(-[1-4]|[0-9]|1[0-5])_(-[1-4]|[0-9]|1[0-5])>(-[1-4]|[0-9]|1[0-5])_(-[1-4]|[0-9]|1[0-5])')
+        && (d.op.split('>')[0] in o.b) && !(d.op.split('>')[0] in d.b)
+        && tileOk(d.op.split('>')[1]) && !(d.op.split('>')[1] in o.b) && (d.op.split('>')[1] in d.b)
+        && d.b[d.op.split('>')[1]] == o.b[d.op.split('>')[0]]
+        && d.b.diff(o.b).affectedKeys().hasOnly([d.op.split('>')[0], d.op.split('>')[1]]);
+    }
+    // Demolishing gives no refund, so it can only make your own kingdom smaller.
+    function demolishes(d, o) {
+      return d.op is string && d.op.matches('rm>(-[1-4]|[0-9]|1[0-5])_(-[1-4]|[0-9]|1[0-5])')
+        && (d.op.split('>')[1] in o.b)
+        && d.b.diff(o.b).addedKeys().size() == 0 && d.b.diff(o.b).changedKeys().size() == 0
+        && d.b.diff(o.b).removedKeys().hasOnly([d.op.split('>')[1]])
+        && (o.b[d.op.split('>')[1]][0] != 'miner'
+          ? d.diff(o).affectedKeys().hasOnly(['b', 'op'])
+          : (d.diff(o).affectedKeys().hasOnly(['b', 'op', 'mc', 'mr'])
+            && d.mc == o.mc - 1 && d.mr == o.mr - mrate()[o.b[d.op.split('>')[1]][1]]));
+    }
+
+    // Kingdoms: anyone signed in can visit (read); only the owner can change theirs.
+    match /kingdom/{uid} {
+      allow read: if request.auth != null;
+      allow create: if isOwner(uid) && ok()
+        && request.resource.data == {'aca': 0, 'conv': 0, 'b': {}, 'op': ''};
+      allow update: if isOwner(uid) && ok() && (
+        converts(uid, request.resource.data, resource.data)
+        || builds(uid, request.resource.data, resource.data)
+        || upgrades(uid, request.resource.data, resource.data)
+        || moves(request.resource.data, resource.data)
+        || demolishes(request.resource.data, resource.data)
+        || claims(request.resource.data, resource.data)
+      );
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // ---------- Social ----------
+    // Posts: text and/or a small photo stored in the post. Reactions: one per person, in the rx map.
+    // Comment ids are tracked in the cm map so the post can show how many comments it has.
+    function reacts(d, o) {
+      return d.diff(o).affectedKeys().hasOnly(['rx'])
+        && d.rx.diff(o.rx).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in d.rx) || d.rx[request.auth.uid] in ['like', 'love', 'haha', 'wow', 'sad']);
+    }
+    function commentCount(pid, d, o) {
+      return d.diff(o).affectedKeys().hasOnly(['cm', 'lc']) && d.lc is string
+        && d.cm.diff(o.cm).affectedKeys().hasOnly([d.lc])
+        && (
+          ((d.lc in d.cm) && !(d.lc in o.cm) && d.cm[d.lc] == request.auth.uid
+            && existsAfter(/databases/$(database)/documents/posts/$(pid)/comments/$(d.lc)))
+          ||
+          ((d.lc in o.cm) && !(d.lc in d.cm) && (o.cm[d.lc] == request.auth.uid || o.uid == request.auth.uid))
+        );
+    }
+    match /posts/{pid} {
+      allow read: if request.auth != null;
+      allow create: if ok()
+        && request.resource.data.keys().hasOnly(['uid', 'text', 'img', 'created', 'rx', 'cm', 'lc'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() <= 3000
+        && request.resource.data.img is string && request.resource.data.img.size() <= 400000
+        && (request.resource.data.img == '' || request.resource.data.img.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+'))
+        && (request.resource.data.text.size() > 0 || request.resource.data.img.size() > 0)
+        && request.resource.data.created == request.time
+        && request.resource.data.rx == {} && request.resource.data.cm == {} && request.resource.data.lc == '';
+      allow update: if ok()
+        && (reacts(request.resource.data, resource.data) || commentCount(pid, request.resource.data, resource.data));
+      allow delete: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+
+      match /comments/{cid} {
+        allow read: if request.auth != null;
+        allow create: if ok()
+          && request.resource.data.keys().hasOnly(['uid', 'text', 'created'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+          && request.resource.data.created == request.time;
+        allow update: if false;
+        // The comment's writer, or the owner of the post, can delete it.
+        allow delete: if isAdmin() || request.auth != null && (resource.data.uid == request.auth.uid
+          || get(/databases/$(database)/documents/posts/$(pid)).data.uid == request.auth.uid);
+      }
+    }
+
+    // ---------- Admin ----------
+    match /admins/{uid} {
+      allow read: if request.auth != null;
+      allow write: if false;  // only through the Firebase console
+    }
+    match /bans/{uid} {
+      allow read: if request.auth != null;
+      allow create: if isAdmin() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['by', 'at', 'reason'])
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 200;
+      allow delete: if isAdmin();
+    }
+    // Notifications for everyone, written by admins.
+    match /notices/{nid} {
+      allow read: if request.auth != null;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'body', 'link', 'at', 'by'])
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+        && request.resource.data.body is string && request.resource.data.body.size() <= 1000
+        && request.resource.data.link is string && request.resource.data.link.size() <= 300
+        && (request.resource.data.link == '' || request.resource.data.link.matches('https://.*'))
+        && request.resource.data.at == request.time && request.resource.data.by == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+  }
+}
