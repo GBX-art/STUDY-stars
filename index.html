@@ -271,7 +271,7 @@ button.sure{border-color:var(--red);color:var(--red)}
       <div><b id="gN">0</b><span class="t">Gold stars</span> <span class="sub">· 1 star = 1 hour studied</span>
         <div class="meter"><i id="gBar" style="width:0"></i></div><span class="sub" id="gNext"></span><p class="lvl" id="lvl"></p></div></div>
     <div class="bk"><svg id="jarR" class="jar" viewBox="0 0 160 170" role="img" aria-label="Red star bucket"></svg>
-      <div><b id="rN">0</b><span class="t">Red stars</span> <span class="sub">· each “gon kalakanniyek” answer</span>
+      <div><b id="rN">0</b><span class="t">Red stars</span> <span class="sub">· each time you gave up early</span>
         <p class="sub" id="rLast" style="margin:8px 0 0"></p></div></div>
   </div>
 </div></section>
@@ -319,8 +319,8 @@ button.sure{border-color:var(--red);color:var(--red)}
 
 <div class="ask" id="ask" hidden><div class="card" role="alertdialog" aria-labelledby="askh">
   <h2 id="askh">10 minutes done</h2>
-  <p>Are you still studying? Or have you started being a gon kalakanniyek?</p>
-  <div class="row"><button class="yes" id="aYes">I'm still studying</button><button class="no" id="aNo">I'm a gon kalakanniyek</button></div>
+  <p>Are you still studying, or are you ready to give up for now?</p>
+  <div class="row"><button class="yes" id="aYes">I'm still studying</button><button class="no" id="aNo">I’m giving up for now</button></div>
   <p class="sub" id="askT" style="margin:14px 0 0"></p>
 </div></div>
 
@@ -396,6 +396,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clock=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+pad(m):pad(m))+':'+pad(x)};
 const fmtM=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?h+' h '+pad(r)+' min':r+' min'};
 const starPath=(cx,cy,r)=>{let p='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;p+=(i?'L':'M')+(cx+rr*Math.cos(a)).toFixed(1)+' '+(cy+rr*Math.sin(a)).toFixed(1)}return p+'Z'};
+const QUOTES=["Small steps every day beat big plans you never start. Rest a little, then come back.", "The exam won’t remember how tired you were, only how ready you are. One more session soon?", "You already started, and that’s the hardest part. Take a breather, then finish what you began.", "Future you is counting on present you. Come back and make them proud.", "Every star you earn is proof you didn’t quit. Go get the next one.", "Tired is temporary. What you learn stays with you. Come back stronger.", "The hours nobody sees are the ones that change your results. Don’t stop now.", "A short break is fine. Giving up is not. Your goals are still waiting for you.", "You don’t have to be perfect, just a little better than yesterday. Try again soon.", "Hard chapters make strong students. Turn the page and keep going."];
 const PRE=[15,25,45,60,90],IVPRE=[10,15,20,30,45,60],ANSWER=600e3,ICON='icon-192.png';
 const ivM=()=>Math.min(120,Math.max(5,Math.round(+C.iv||10))),CHECKMS=()=>ivM()*60000;
 let key='ss-stars',items=LS.get(key,[]).filter(s=>s&&s.id&&s.end);
@@ -452,8 +453,8 @@ function resumeCheck(){if(!C.paused)return;unlock();C.endAt=Date.now()+C.left;C.
 function stopCheck(msg){Object.assign(C,{run:false,phase:'idle',endAt:0,askAt:0,paused:false,left:0});saveC();closeNotes('checkin');render();if(msg)banner(msg,true)}
 function ask(){
   C.phase='ask';C.askAt=C.endAt;saveC();tone([880,660,880,660],.25);
-  notify('Study check-in',{body:'Are you still studying? Or have you started being a gon kalakanniyek?',tag:'checkin',renotify:true,requireInteraction:true,icon:ICON,
-    actions:[{action:'study',title:"I'm still studying"},{action:'gon',title:"I'm a gon kalakanniyek"}],data:{kind:'ask',askAt:C.askAt}});
+  notify('Study check-in',{body:'Are you still studying, or are you ready to give up for now?',tag:'checkin',renotify:true,requireInteraction:true,icon:ICON,
+    actions:[{action:'study',title:"I'm still studying"},{action:'gon',title:'I’m giving up for now'}],data:{kind:'ask',askAt:C.askAt}});
   render();
 }
 function answer(choice,askAt,fromSW){
@@ -464,8 +465,9 @@ function answer(choice,askAt,fromSW){
     banner('Nice. '+iv+' minutes added — next check-in at '+hm(new Date(C.endAt))+'.');addSession(s);
   }else if(choice==='gon'){
     const now=Date.now();closeNotes('checkin');
-    if(!fromSW)notify('You will definitely regret this decision',{body:'You will get C- for your exam.',tag:'regret',icon:ICON});
-    stopCheck();banner('You will definitely regret this decision. You will get C- for your exam.',true);
+    const q=QUOTES[Math.floor(Math.random()*QUOTES.length)];
+    if(!fromSW)notify('Don’t give up!',{body:q,tag:'regret',icon:ICON});
+    stopCheck();banner('Don’t give up! '+q,true);
     addRed({id:'r'+now,kind:'r',end:now,label:(T.label||'').trim().slice(0,60)});
   }
 }
@@ -487,7 +489,7 @@ function runFx(k,n){return new Promise(res=>{
   const fx=$('#fx'),big=$('#big'),jar=$(k==='g'?'#jarG':'#jarR'),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('#ask').hidden=true;fx.className='fx '+(k==='g'?'gold':'red');fx.hidden=false;
   $('#bigp').setAttribute('fill',k==='g'?'url(#gG)':'url(#gR)');$('#bigp').setAttribute('stroke',k==='g'?'#fff6c8':'#ffd6d6');
-  $('#fxt').textContent=k==='g'?(n===1?'Your first hour of study!':`One more hour done — star number ${n}!`):'A red star. C- incoming.';
+  $('#fxt').textContent=k==='g'?(n===1?'Your first hour of study!':`One more hour done — star number ${n}!`):'A red star. Come back stronger next time!';
   $('#fxs').textContent=k==='g'?'Watch it go into your star bucket…':'Into the red bucket it goes…';
   if(flight){flight.cancel();flight=null}
   sparkle();if(k==='g')tone([523,659,784,1047],.14);else tone([392,330,262],.25);

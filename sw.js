@@ -1,5 +1,7 @@
 // Study Stars service worker: answers notification buttons and lets the app work offline.
-const CACHE = 'study-stars-v15';
+// Motivational lines shown when someone gives up a check-in. Keep in step with QUOTES in index.html.
+const QUOTES = ["Small steps every day beat big plans you never start. Rest a little, then come back.", "The exam won’t remember how tired you were, only how ready you are. One more session soon?", "You already started, and that’s the hardest part. Take a breather, then finish what you began.", "Future you is counting on present you. Come back and make them proud.", "Every star you earn is proof you didn’t quit. Go get the next one.", "Tired is temporary. What you learn stays with you. Come back stronger.", "The hours nobody sees are the ones that change your results. Don’t stop now.", "A short break is fine. Giving up is not. Your goals are still waiting for you.", "You don’t have to be perfect, just a little better than yesterday. Try again soon.", "Hard chapters make strong students. Turn the page and keep going."];
+const CACHE = 'study-stars-v16';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'cloud.js', 'pdf.html'];
 
 self.addEventListener('install', e => {
@@ -32,8 +34,8 @@ self.addEventListener('notificationclick', e => {
   n.close();
   e.waitUntil((async () => {
     if (d.kind === 'ask' && choice === 'gon') {
-      await self.registration.showNotification('You will definitely regret this decision', {
-        body: 'You will get C- for your exam.', tag: 'regret', icon: 'icon-192.png'
+      await self.registration.showNotification('Don’t give up!', {
+        body: QUOTES[Math.floor(Math.random() * QUOTES.length)], tag: 'regret', icon: 'icon-192.png'
       });
     }
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
